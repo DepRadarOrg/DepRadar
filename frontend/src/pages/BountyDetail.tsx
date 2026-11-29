@@ -53,11 +53,20 @@ export function BountyDetail() {
         </p>
       )}
       {state.status === "success" && state.data && (
-        <Detail
-          bounty={state.data.bounty}
-          claims={state.data.claims}
-          onAction={(hash) => {
-            setLastTx(hash);
+        <>
+          <div className="action-group">
+            <CopyButton
+              text={`${window.location.origin}/bounty/${state.data.bounty.id}`}
+              aria-label={t("bounty.copyLink")}
+            />
+            <AdminReview bounty={state.data.bounty} />
+            <CreatorCancel bounty={state.data.bounty} />
+          </div>
+          <Detail
+            bounty={state.data.bounty}
+            claims={state.data.claims}
+            onAction={(hash) => {
+              setLastTx(hash);
             state.reload();
           }}
           onChanged={state.reload}
