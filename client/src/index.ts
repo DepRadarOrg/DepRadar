@@ -23,6 +23,61 @@ import { rpc } from "@stellar/stellar-sdk";
 
 export const DEFAULT_CONTRACT_ID = "CCPRQANY467KKE4ROKCNW6TH3LY3EPVFRXIXJ5V4VCYHLJKWZPOZYQJQ";
 export const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
+export const DEFAULT_MAX_RETRIES = 3;
+export const DEFAULT_BASE_DELAY_MS = 250;
+
+export interface RetryOptions {
+  maxRetries?: number;
+  baseDelayMs?: number;
+  shouldRetry?: (err: unknown) => boolean;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const defaultSleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** Returns true for transient RPC/network errors (5xx, 429, timeouts, socket resets). */
+export function isTransientRpcError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return true;
+  const record = err as { status?: unknown; statusCode?: unknown; code?: unknown; message?: unknown };
+  const status = typeof record.status === "number" ? record.status : typeof record.statusCode === "number" ? record.statusCode : undefined;
+  if (status !== undefined) {
+    return status === 408 || status === 429 || status >= 500;
+  }
+  const code = typeof record.code === "string" ? record.code : "";
+  if (["ECONNRESET", "ETIMEDOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_SOCKET"].includes(code)) {
+    return true;
+  }
+  const message = typeof record.message === "string" ? record.message : "";
+  if (/\b(400|401|403|404|422)\b/.test(message)) {
+    return false;
+  }
+  return true;
+}
+
+/** Retries an async operation up to `maxRetries` times with exponential backoff. */
+export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
+  const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
+  const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
+  const shouldRetry = options.shouldRetry ?? isTransientRpcError;
+  const sleep = options.sleep ?? defaultSleep;
+
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= maxRetries || !shouldRetry(err)) {
+        throw err;
+      }
+      const delayMs = baseDelayMs * 2 ** attempt;
+      attempt += 1;
+      await sleep(delayMs);
+    }
+  }
+}
 
 const BOOLEAN_FLAGS = new Set(["all", "json", "proof"]);
 
@@ -111,21 +166,27 @@ interface BountyResult {
 }
 
 async function fetchBounty(server: rpc.Server, contractId: string, bountyId: number, proof: boolean): Promise<BountyResult> {
-  const { result: bounty } = await server.queryContract(contractId, "get_bounty", { bounty_id: bountyId });
+  const { result: bounty } = await withRetry(() =>
+    server.queryContract(contractId, "get_bounty", { bounty_id: bountyId }),
+  );
   const claims: unknown[] = [];
   if (bounty !== null) {
     const claimCount = Number((bounty as { claim_count: number }).claim_count);
     for (let claimId = 0; claimId < claimCount; claimId += 1) {
-      const { result: claim } = await server.queryContract(contractId, "get_claim", {
-        bounty_id: bountyId,
-        claim_id: claimId,
-      });
+      const { result: claim } = await withRetry(() =>
+        server.queryContract(contractId, "get_claim", {
+          bounty_id: bountyId,
+          claim_id: claimId,
+        }),
+      );
       claims.push(claim);
     }
   }
   const result: BountyResult = { bounty_id: bountyId, bounty, claims };
   if (proof && bounty !== null) {
-    const response = await server.queryContract(contractId, "bounty_proof", { bounty_id: bountyId });
+    const response = await withRetry(() =>
+      server.queryContract(contractId, "bounty_proof", { bounty_id: bountyId }),
+    );
     result.proof_ref = proofHex(response.result);
   }
   return result;
@@ -165,8 +226,10 @@ async function main() {
   const { bountyId, contractId, rpcUrl, all, json, proof } = parseArgs(process.argv.slice(2));
   const server = new rpc.Server(rpcUrl);
 
-  const health = await server.getHealth();
-  const { result: count } = await server.queryContract(contractId, "bounty_count", {});
+  const health = await withRetry(() => server.getHealth());
+  const { result: count } = await withRetry(() =>
+    server.queryContract(contractId, "bounty_count", {}),
+  );
 
   if (!json) {
     console.log(`Connected to ${rpcUrl} (status: ${health.status}, latest ledger: ${health.latestLedger})`);
