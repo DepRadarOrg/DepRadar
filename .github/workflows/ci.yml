@@ -104,7 +104,7 @@ jobs:
       - run: bash tests/nightly_repo_sweep.sh
 
   client:
-    name: client (typecheck, test)
+    name: client (lint, typecheck, test)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -117,7 +117,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
 
   nightly-ecosystem-sweep:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
