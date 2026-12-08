@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Component tests for `BountyList` and `BountyDetail` pages — #415
+
+- **What:** Expanded `frontend/src/pages/BountyList.test.tsx` and added `frontend/src/pages/BountyDetail.test.tsx` mocking `lib/contract.ts` to cover all four UI states (loading, empty, error with retry, and populated data) for both pages while preserving all existing search tests.
+- **Verified:** Ran `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` in `frontend/` — all passed with 0 errors.
+- **By:** foredstudio
+- **Closes:** #415
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
