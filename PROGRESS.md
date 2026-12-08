@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Client — Retry RPC calls with exponential backoff — #421
+
+- **What:** Added `withRetry` and `isTransientRpcError` in `client/src/index.ts` and wrapped `getHealth` and `queryContract` RPC calls so transient network/5xx/429 errors are retried up to 3 times with exponential backoff (`250ms`, `500ms`, `1000ms`), while non-transient 4xx errors fail immediately.
+- **Tests:** Added unit tests in `client/src/index.test.ts` covering two initial failures succeeding on the third attempt with exponential backoff delays, exhausting 3 retries, and skipping retries on 4xx errors. Verified `npm run typecheck` and `npm test` in `client/`.
+- **By:** foredstudio
+- **Closes:** #421
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
