@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Client / CI — Add `oxlint` lint step for `client/` in CI — #422
+
+- **What:** Added `oxlint` (`^1.94.0`, matching `frontend/`) and a `"lint": "oxlint"` script to `client/package.json` + `client/package-lock.json`, and updated the `client` job in `.github/workflows/ci.yml` to run `npm run lint`, `npm run typecheck`, and `npm test`.
+- **Verified:** Ran `npm run lint`, `npm run typecheck`, and `npm test` in `client/` — all passed with 0 warnings/errors.
+- **By:** foredstudio
+- **Closes:** #422
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
