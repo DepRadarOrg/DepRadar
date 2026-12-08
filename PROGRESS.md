@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Show the project's Drips funding on About — #425
+
+- **What:** Added a Drips funding section to `frontend/src/pages/About.tsx` linking to the DepRadar Drips project page (`DRIPS_PROJECT_URL`) and opportunistically displaying live maintainer and dependency splits fetched via `frontend/src/lib/drips.ts`, with graceful fallback when the Drips API is unavailable or returns no splits. Added corresponding i18n strings in `frontend/src/i18n.ts`.
+- **Tests:** `frontend/src/pages/About.test.tsx` (4 component tests covering mocked splits, empty state, API error fallback, and contract metadata). Verified `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` in `frontend/`.
+- **By:** foredstudio
+- **Closes:** #425
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
