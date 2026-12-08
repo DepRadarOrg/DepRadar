@@ -6,11 +6,13 @@ import {
   CONTRACT_ID,
   NETWORK,
 } from "../lib/contract";
+import { DRIPS_PROJECT_URL, fetchDripsFunding } from "../lib/drips";
 
 export function About() {
   const { t } = useTranslation();
   const admin = useAsync(getAdmin, "admin");
   const pendingAdmin = useAsync(getPendingAdmin, "pendingAdmin");
+  const dripsFunding = useAsync(fetchDripsFunding, "dripsFunding");
 
   return (
     <div className="page about-page">
@@ -66,6 +68,45 @@ export function About() {
           <li>{t("about.refundsRule1")}</li>
           <li>{t("about.refundsRule2")}</li>
         </ul>
+      </section>
+
+      <section className="about-section" aria-labelledby="funding-heading">
+        <h2 id="funding-heading">{t("about.funding")}</h2>
+        <p>{t("about.fundingIntro")}</p>
+        <p>
+          <a
+            href={dripsFunding.status === "success" ? dripsFunding.data.projectUrl : DRIPS_PROJECT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="drips-project-link"
+          >
+            {t("about.dripsProjectLink")}
+          </a>
+        </p>
+
+        <h3>{t("about.splitsHeading")}</h3>
+        {dripsFunding.status === "loading" && <p>{t("about.loadingSplits")}</p>}
+        {dripsFunding.status === "error" && (
+          <p data-testid="drips-splits-fallback">{t("about.splitsUnavailable")}</p>
+        )}
+        {dripsFunding.status === "success" && dripsFunding.data.splits.length === 0 && (
+          <p data-testid="drips-splits-empty">{t("about.noSplits")}</p>
+        )}
+        {dripsFunding.status === "success" && dripsFunding.data.splits.length > 0 && (
+          <ul data-testid="drips-splits">
+            {dripsFunding.data.splits.map((split) => (
+              <li key={`${split.category}:${split.recipient}`}>
+                <span>{split.recipient}</span>{" "}
+                <span>
+                  ({split.category === "maintainers"
+                    ? t("about.splitMaintainers")
+                    : t("about.splitDependencies")}
+                  ) — {split.percentage}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
