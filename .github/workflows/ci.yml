@@ -150,3 +150,19 @@ jobs:
           path: sweep-report/
           retention-days: 30
           if-no-files-found: warn
+
+  workflow-lint:
+    name: Lint GitHub Workflows (actionlint & zizmor)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install actionlint and zizmor
+        uses: taiki-e/install-action@v2
+        with:
+          tool: actionlint,zizmor
+      - name: Run actionlint
+        run: actionlint
+      - name: Run zizmor
+        run: zizmor --no-online-audits .github/workflows

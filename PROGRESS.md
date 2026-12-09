@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### CI — Lint workflows with actionlint and zizmor — #428
+
+- **What:** Added a `workflow-lint` job to `.github/workflows/ci.yml` that installs `actionlint` and `zizmor` via `taiki-e/install-action@v2` and lints `.github/workflows/` for workflow syntax issues and security/injection risks under least-privilege `contents: read` permissions.
+- **Verified:** Validated `.github/workflows/ci.yml` YAML structure and `workflow-lint` job configuration via PyYAML.
+- **By:** foredstudio
+- **Closes:** #428
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
