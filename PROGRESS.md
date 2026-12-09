@@ -2082,3 +2082,17 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Frontend — Content Security Policy for the built site — #416
+
+- **What:** `frontend/index.html` adds a strict `<meta http-equiv="Content-Security-Policy">`
+  restricting resources to `'self'`, allowing `'wasm-unsafe-eval'` so the
+  typosquat WASM module loads, and injecting the configured Soroban RPC
+  origin(s) into `connect-src` via `frontend/src/lib/csp.ts` and
+  `frontend/vite.config.ts`.
+- **Tests:** `frontend/src/lib/csp.test.ts` verifies default and custom RPC
+  origins, mainnet RPC inclusion, WASM allowance without `'unsafe-eval'`, and
+  the `index.html` CSP meta tag.
+- **By:** foredstudio
+- **Closes:** #416
+- **Status:** In review.
