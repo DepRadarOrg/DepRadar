@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Contract — optional platform fee in basis points — #388
+
+- **What:** Added optional admin-configurable platform fee (`set_fee_bps` / `get_fee_bps`, `0..=500` bps, default `0`) and treasury address (`set_treasury` / `get_treasury`) to `contracts/deprader_router/src/lib.rs`. Both `release` and `release_split` deduct the floor-rounded platform fee, transfer it to the treasury when non-zero, and emit a `fee_paid` event.
+- **Tests:** Added 5 contract tests in `contracts/deprader_router/tests/platform_fee.rs` covering default zero fee, bounds & treasury validation, zero-fee release, non-zero fee release, indivisible rounding, and `release_split` fee + rounding remainder conservation.
+- **By:** foredstudio
+- **Closes:** #388
+- **Status:** In review.
