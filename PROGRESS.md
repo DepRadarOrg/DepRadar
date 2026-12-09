@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Frontend — favicon and web app manifest — #413
+
+- **What:** Added `frontend/public/manifest.webmanifest` along with PNG PWA icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) and linked them from `frontend/index.html` to satisfy Lighthouse PWA installability metadata.
+- **Tests:** Added `frontend/src/lib/manifest.test.ts` validating required PWA manifest fields, PNG headers/existence for all declared icons, and `index.html` links.
+- **By:** foredstudio
+- **Closes:** #413
+- **Status:** In review.
