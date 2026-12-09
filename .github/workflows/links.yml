@@ -1,0 +1,34 @@
+name: Markdown Links
+
+on:
+  pull_request:
+    paths:
+      - '**.md'
+      - 'docs/**'
+      - '.github/workflows/links.yml'
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lychee:
+    name: Check Markdown links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run lychee link checker
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --verbose
+            --no-progress
+            --accept 200,204,206,429
+            --exclude-path target
+            --exclude-path node_modules
+            --exclude '^https?://localhost'
+            --exclude '^https?://127\.0\.0\.1'
+            '*.md' 'docs/**/*.md'
+          fail: true
