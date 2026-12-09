@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Devex — Issue templates for contract, frontend, and bug reports with repro — #438
+
+- **What:** Added `.github/ISSUE_TEMPLATE/contract.md` and `.github/ISSUE_TEMPLATE/frontend.md` matching existing template conventions, and updated `.github/ISSUE_TEMPLATE/bug_report.md` with structured minimal reproduction steps, output/logs block, and frontend/behavioral component checkboxes.
+- **Verified:** Validated YAML frontmatter on all three templates and checked all referenced repo paths (`docs/events.md`, `docs/contract-errors.md`, `SECURITY.md`).
+- **By:** foredstudio
+- **Closes:** #438
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
