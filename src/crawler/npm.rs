@@ -224,14 +224,14 @@ fn events_for_change(
 
     if let Some((version, published_at)) = times
         .iter()
-        .filter(|(key, value)| {
-            key.as_str() != "created" && key.as_str() != "modified" && value.as_str().is_some()
+        .filter_map(|(key, value)| {
+            if key.as_str() == "created" || key.as_str() == "modified" {
+                return None;
+            }
+            value.as_str().map(|ts| (key, ts))
         })
-        .max_by(|a, b| a.1.as_str().cmp(&b.1.as_str()))
+        .max_by(|a, b| a.1.cmp(b.1))
     {
-        let published_at = published_at
-            .as_str()
-            .expect("filtered to timestamp strings");
         if is_new_package || modified == Some(published_at) {
             events.push(PackageEvent {
                 ecosystem: Ecosystem::Npm,
