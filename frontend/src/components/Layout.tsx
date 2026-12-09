@@ -28,6 +28,7 @@ const NAV_LINKS: { key: string; to?: string; href?: string; labelKey: string; cl
  * choice and reloads the page.
  */
 function NetworkSwitcher() {
+  const { t } = useTranslation();
   const networks = availableNetworks();
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -54,14 +55,14 @@ function NetworkSwitcher() {
   return (
     <label className="net">
       <span className="live-dot" aria-hidden />
-      <select aria-label="Stellar network" value={ACTIVE_NETWORK.id} onChange={onChange} className="net-select">
+      <select aria-label={t("network.label")} value={ACTIVE_NETWORK.id} onChange={onChange} className="net-select">
         {networks.map((n) => (
           <option key={n.id} value={n.id}>
             {n.label}
           </option>
         ))}
       </select>
-      {saveFailed && <span className="muted">Could not save network choice</span>}
+      {saveFailed && <span className="muted">{t("network.saveFailed")}</span>}
     </label>
   );
 }

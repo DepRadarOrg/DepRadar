@@ -10,6 +10,12 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Move remaining hard-coded HeroStats and NetworkSwitcher strings into i18n — #408
+
+- **What:** Moved hard-coded UI strings in `HeroStats` (`BountyList.tsx`) and `NetworkSwitcher` (`Layout.tsx`) into `frontend/src/i18n.ts` under `hero.stats.*` and `network.*`.
+- **By:** foredstudio
+- **Closes:** #408
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.

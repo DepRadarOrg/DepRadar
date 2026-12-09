@@ -21,6 +21,16 @@ const resources = {
         titlePrefix: "Autonomous",
         titleAccent: "Dependency Defense",
         lede: "Soroban bounties for open source package security. Claim bounties with proof of vulnerability.",
+        stats: {
+          paidXlm: "XLM paid to researchers",
+          lockedXlm: "XLM locked in open bounties",
+          funded: "Bounties funded",
+          claims: "Claims submitted",
+        },
+      },
+      network: {
+        label: "Stellar network",
+        saveFailed: "Could not save network choice",
       },
       board: {
         title: "Bounties",
