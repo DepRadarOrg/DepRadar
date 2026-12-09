@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Accessible ListSkeleton loading placeholder — #411
+
+- **What:** Added reusable `ListSkeleton` component in `frontend/src/components/ui.tsx` with `role="status"`, `aria-busy="true"`, and bounded row counts to replace generic loading spinners on table/list views.
+- **Tests:** `ListSkeleton.test.tsx` verifies ARIA attributes, row rendering, and safe clamping. Verified with `oxlint`, `tsc --noEmit --skipLibCheck`, and `vitest run`.
+- **By:** foredstudio
+- **Closes:** #411
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.

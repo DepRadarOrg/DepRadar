@@ -142,3 +142,17 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="state muted">{children}</div>;
 }
+
+/** Reusable skeleton rows for table/list loading states instead of spinners. */
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  const safeRows = Math.max(1, Math.min(12, Math.floor(rows)));
+  return (
+    <div className="skeleton-list" role="status" aria-busy="true" aria-label="Loading content">
+      {Array.from({ length: safeRows }).map((_, idx) => (
+        <div key={idx} className="skeleton-row">
+          <Skeleton className="sk-line" />
+        </div>
+      ))}
+    </div>
+  );
+}
