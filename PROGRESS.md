@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### CI — Spell-check with `typos` — #431
+
+- **What:** Added `_typos.toml` (excluding intentional typosquat fixtures/datasets and allowlisting project/Stellar domain terms and typosquat examples) and `.github/workflows/typos.yml` running `crate-ci/typos` on pull requests and pushes to `main`.
+- **Verified:** Validated `_typos.toml` with Python `tomllib` and `.github/workflows/typos.yml` with `yaml.safe_load`.
+- **By:** foredstudio
+- **Closes:** #431
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
