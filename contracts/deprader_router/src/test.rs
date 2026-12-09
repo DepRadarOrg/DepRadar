@@ -1,7 +1,10 @@
+extern crate std;
+use std::println;
+
 use super::{
     BountyStatus, ClaimStatus, DepRaderRouter, DepRaderRouterClient, Error,
-    MAX_BOUNTY_DURATION_SECS, MAX_CLAIMS_PER_BOUNTY, MAX_DRIPS_SHARE_BPS, MAX_ECOSYSTEM_LEN,
-    MAX_PACKAGE_LEN, MAX_REF_LEN, REVIEW_WINDOW_SECS,
+    MAX_BOUNTY_DURATION_SECS, MAX_CLAIMS_PER_BOUNTY, MAX_CLAIMS_PER_CLAIMANT, MAX_DRIPS_SHARE_BPS,
+    MAX_ECOSYSTEM_LEN, MAX_PACKAGE_LEN, MAX_PLATFORM_FEE_BPS, MAX_REF_LEN, REVIEW_WINDOW_SECS,
 };
 use soroban_sdk::{
     symbol_short,
@@ -100,6 +103,7 @@ impl Setup<'_> {
                 &0,
                 &None,
             )
+            .map(|r| r.unwrap())
             .map_err(|e| e.unwrap())
     }
 
@@ -320,11 +324,11 @@ fn test_create_bounty_rejects_empty_metadata() {
     let t = setup();
     assert_eq!(
         t.create_with_meta("org/repo#9", Some(""), None, None),
-        Err(Error::InvalidMetadata)
+        Err(Error::InvalidReference)
     );
     assert_eq!(
         t.create_with_meta("org/repo#9", None, Some(""), None),
-        Err(Error::InvalidMetadata)
+        Err(Error::InvalidReference)
     );
     assert_eq!(t.client.bounty_count(), 0);
 }
@@ -333,16 +337,16 @@ fn test_create_bounty_rejects_empty_metadata() {
 fn test_create_bounty_rejects_overlong_metadata() {
     let t = setup();
 
-    let long_eco = "e".repeat(MAX_ECOSYSTEM_LEN + 1);
+    let long_eco = "e".repeat(MAX_ECOSYSTEM_LEN as usize + 1);
     assert_eq!(
         t.create_with_meta("org/repo#10", Some(&long_eco), None, None),
         Err(Error::InvalidReference)
     );
 
-    let long_pkg = "p".repeat(MAX_PACKAGE_LEN + 1);
+    let long_pkg = "p".repeat(MAX_PACKAGE_LEN as usize + 1);
     assert_eq!(
         t.create_with_meta("org/repo#10", None, Some(&long_pkg), None),
-        Err(Error::InvalidMetadata)
+        Err(Error::InvalidReference)
     );
     assert_eq!(t.client.bounty_count(), 0);
 }
@@ -870,7 +874,7 @@ fn test_release_split_50_50() {
     shares.push_back((claim1, 5_000));
     shares.push_back((claim2, 5_000));
 
-    t.client.release_split(&t.admin, &bounty_id, &shares);
+    t.client.release_split(&bounty_id, &shares);
     assert_eq!(t.last_auth(), t.admin);
 
     // Each gets 200 (AMOUNT=400 / 2)
@@ -904,7 +908,7 @@ fn test_release_split_rounding_remainder() {
     shares.push_back((claim2, 3_333));
     shares.push_back((claim3, 3_334));
 
-    t.client.release_split(&t.admin, &bounty_id, &shares);
+    t.client.release_split(&bounty_id, &shares);
 
     // AMOUNT = 400
     // claim1: first share, gets remainder = 400 - 133 - 133 = 134
@@ -928,7 +932,7 @@ fn test_release_split_rejects_invalid_sum() {
     shares.push_back((claim2, 4_000));
 
     assert_eq!(
-        t.client.try_release_split(&t.admin, &bounty_id, &shares),
+        t.client.try_release_split(&bounty_id, &shares),
         Err(Ok(Error::InvalidShares))
     );
 
@@ -947,7 +951,7 @@ fn test_release_split_rejects_duplicate_claim() {
     shares.push_back((claim1, 5_000));
 
     assert_eq!(
-        t.client.try_release_split(&t.admin, &bounty_id, &shares),
+        t.client.try_release_split(&bounty_id, &shares),
         Err(Ok(Error::InvalidShares))
     );
 }
@@ -967,7 +971,7 @@ fn test_release_split_rejects_non_pending_claim() {
     shares.push_back((claim2, 5_000));
 
     assert_eq!(
-        t.client.try_release_split(&t.admin, &bounty_id, &shares),
+        t.client.try_release_split(&bounty_id, &shares),
         Err(Ok(Error::ClaimNotPending))
     );
 }
@@ -1523,4 +1527,144 @@ fn confirmed_report_proof_is_persisted_only_for_successful_bounties() {
         Err(Ok(Error::InvalidAmount)),
     );
     assert_eq!(t.client.bounty_proof(&(id + 1)), None);
+}
+
+// ------------------------------------------------------------ platform_fee
+
+#[test]
+fn test_platform_fee_defaults_and_bounds() {
+    let t = setup();
+    let treasury = Address::generate(&t.env);
+
+    // Defaults to 0 bps and no treasury
+    assert_eq!(t.client.get_platform_fee_bps(), 0);
+    assert_eq!(t.client.get_treasury(), None);
+
+    // Exceeding MAX_PLATFORM_FEE_BPS fails with InvalidFeeBps
+    assert_eq!(
+        t.client
+            .try_set_platform_fee(&(MAX_PLATFORM_FEE_BPS + 1), &treasury),
+        Err(Ok(Error::InvalidFeeBps))
+    );
+    assert_eq!(t.client.get_platform_fee_bps(), 0);
+    assert_eq!(t.client.get_treasury(), None);
+
+    // Setting valid fee requires admin auth and persists both values
+    t.client.set_platform_fee(&250, &treasury);
+    assert_eq!(t.last_auth(), t.admin);
+    assert_eq!(t.client.get_platform_fee_bps(), 250);
+    assert_eq!(t.client.get_treasury(), Some(treasury.clone()));
+
+    // Setting at exact MAX_PLATFORM_FEE_BPS succeeds
+    t.client.set_platform_fee(&MAX_PLATFORM_FEE_BPS, &treasury);
+    assert_eq!(t.client.get_platform_fee_bps(), MAX_PLATFORM_FEE_BPS);
+
+    // Resetting to 0 bps succeeds
+    t.client.set_platform_fee(&0, &treasury);
+    assert_eq!(t.client.get_platform_fee_bps(), 0);
+}
+
+#[test]
+fn test_release_with_zero_platform_fee_pays_full_amount() {
+    let t = setup();
+    let treasury = Address::generate(&t.env);
+    t.client.set_platform_fee(&0, &treasury);
+
+    let bounty_id = t.create();
+    let (claimant, claim_id) = t.claim(bounty_id);
+
+    t.client.release(&t.admin, &bounty_id, &claim_id);
+
+    assert_eq!(t.token.balance(&claimant), AMOUNT);
+    assert_eq!(t.token.balance(&treasury), 0);
+    assert_eq!(t.token.balance(&t.client.address), 0);
+}
+
+#[test]
+fn test_release_with_nonzero_platform_fee_and_drips() {
+    let t = setup();
+    let treasury = Address::generate(&t.env);
+    let drips_dest = Address::generate(&t.env);
+
+    // 2.5% platform fee (250 bps) on AMOUNT=400 -> fee = 10
+    t.client.set_platform_fee(&250, &treasury);
+    // 10% drips share (1000 bps) on AMOUNT=400 -> drips = 40, claimant = 350
+    let bounty_id = t.create_with_drips(1_000, &drips_dest);
+    let (claimant, claim_id) = t.claim(bounty_id);
+
+    t.client.release(&t.admin, &bounty_id, &claim_id);
+    assert_eq!(t.last_event_topic(), symbol_short!("released"));
+
+    assert_eq!(t.token.balance(&treasury), 10);
+    assert_eq!(t.token.balance(&drips_dest), 40);
+    assert_eq!(t.token.balance(&claimant), 350);
+    assert_eq!(t.token.balance(&t.client.address), 0);
+}
+
+#[test]
+fn test_release_platform_fee_rounding_truncates_down() {
+    let t = setup();
+    let treasury = Address::generate(&t.env);
+
+    // 1 bps on 999 -> (999 * 1) / 10_000 = 0 (rounds down in favor of claimant)
+    t.client.set_platform_fee(&1, &treasury);
+    let bounty_small = t.client.create_bounty(
+        &t.creator,
+        &t.s("org/repo#round-zero"),
+        &None,
+        &None,
+        &None,
+        &999,
+        &t.token.address,
+        &DEADLINE,
+        &0,
+        &None,
+    );
+    let (claimant1, claim1) = t.claim(bounty_small);
+    t.client.release(&t.admin, &bounty_small, &claim1);
+    assert_eq!(t.token.balance(&treasury), 0);
+    assert_eq!(t.token.balance(&claimant1), 999);
+
+    // Mint more to creator for second bounty
+    // 333 bps on AMOUNT=400 -> (400 * 333) / 10_000 = 133200 / 10000 = 13 (exact 13.32 truncates to 13)
+    t.client.set_platform_fee(&333, &treasury);
+    let t2 = setup();
+    let treasury2 = Address::generate(&t2.env);
+    t2.client.set_platform_fee(&333, &treasury2);
+    let bounty_id = t2.create();
+    let (claimant2, claim2) = t2.claim(bounty_id);
+    t2.client.release(&t2.admin, &bounty_id, &claim2);
+    assert_eq!(t2.token.balance(&treasury2), 13);
+    assert_eq!(t2.token.balance(&claimant2), 387);
+    assert_eq!(t2.token.balance(&t2.client.address), 0);
+}
+
+#[test]
+fn test_release_split_with_platform_fee_and_rounding() {
+    let t = setup();
+    let treasury = Address::generate(&t.env);
+
+    // 250 bps (2.5%) on AMOUNT=400 -> fee = 10, remaining = 390
+    t.client.set_platform_fee(&250, &treasury);
+    let bounty_id = t.create();
+    let (claimant1, claim1) = t.claim(bounty_id);
+    let (claimant2, claim2) = t.claim(bounty_id);
+    let (claimant3, claim3) = t.claim(bounty_id);
+
+    let mut shares = soroban_sdk::Vec::new(&t.env);
+    shares.push_back((claim1, 3_333));
+    shares.push_back((claim2, 3_333));
+    shares.push_back((claim3, 3_334));
+
+    t.client.release_split(&bounty_id, &shares);
+
+    // Remaining = 390:
+    // claim2: (390 * 3333) / 10000 = 129
+    // claim3: (390 * 3334) / 10000 = 130
+    // claim1 (first share gets remainder): 390 - 129 - 130 = 131
+    assert_eq!(t.token.balance(&treasury), 10);
+    assert_eq!(t.token.balance(&claimant1), 131);
+    assert_eq!(t.token.balance(&claimant2), 129);
+    assert_eq!(t.token.balance(&claimant3), 130);
+    assert_eq!(t.token.balance(&t.client.address), 0);
 }

@@ -10,6 +10,14 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Contract — Optional platform fee in basis points — #388
+
+- **What:** Added an optional admin-configured platform fee (default `0` bps, capped at `MAX_PLATFORM_FEE_BPS = 500` / 5%) routed to a configured treasury address on `release` and `release_split` in [`contracts/deprader_router/src/lib.rs`](contracts/deprader_router/src/lib.rs). Added `set_platform_fee(fee_bps, treasury)`, `get_platform_fee_bps()`, `get_treasury()`, `Error::InvalidFeeBps = 28`, and a `("fee_paid", bounty_id)` event when a non-zero fee is transferred, preserving backwards compatibility for the existing `released` event and 0-fee behavior.
+- **Tests:** Added 5 unit tests in `contracts/deprader_router/src/test.rs` covering default state, `MAX_PLATFORM_FEE_BPS` bounds and admin auth, 0-fee release, non-zero fee with Drips split, integer truncation rounding, and `release_split` with platform fee + remainder handling. Verified via `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test --workspace`, and `wasm32v1-none` release build.
+- **By:** foredstudio
+- **Closes:** #388
+- **Status:** In review.
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
