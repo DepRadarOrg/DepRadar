@@ -2,7 +2,7 @@
 
 Part of the [RepoGuard roadmap](../ROADMAP.md), Phase 1, Day 2.
 
-> **Depends on #289.** This builds on the `repo-scan` subcommand, `RepoFinding` and the `Rule` trait from Day 1 ([design](issue-289-repo-scan-subcommand.md)). Check #289 has merged before starting.
+> **Depends on #289.** This builds on the `repo-scan` subcommand, `RepoFinding` and the `Rule` trait from Day 1 ([design](repo-scan-subcommand.md)). Check #289 has merged before starting.
 
 ## Problem
 
