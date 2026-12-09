@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### CI — Pin GitHub Actions to commit SHAs — #426
+
+- **What:** Pinned all 61 `uses:` action references across 6 workflow files in `.github/workflows/` to their full 40-character immutable commit SHAs with original tag/branch comments preserved.
+- **Verified:** All workflow YAML files parse cleanly via PyYAML and automated audit confirms 0 unpinned `uses:` references remain.
+- **By:** foredstudio
+- **Closes:** #426
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
