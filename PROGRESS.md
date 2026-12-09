@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### CI — Check Markdown links with lychee — #432
+
+- **What:** Added `.github/workflows/links.yml` running `lycheeverse/lychee-action@v2` over root `*.md` files and `docs/**/*.md` on PRs touching Markdown/docs, weekly via cron, and via `workflow_dispatch`.
+- **Verified:** Validated workflow YAML structure and least-privilege permissions (`contents: read`) and checked local relative links across Markdown files.
+- **By:** foredstudio
+- **Closes:** #432
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
