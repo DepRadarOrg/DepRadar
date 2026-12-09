@@ -288,6 +288,7 @@ verified, with the full trail auditable by anyone.
 - **[Tutorial](docs/tutorial.md)** — report your first typosquat from scan to payout
 - **[FAQ](docs/FAQ.md)** — common questions about bounties, findings, and deployment
 - **[Contract events](docs/events.md)** — topic and data layout of each `deprader_router` event, for indexers and the dashboard
+- **[Mainnet deployment checklist](DEPLOYMENT.md#mainnet-deployment-checklist)** — pre-flight checklist for audit status, admin key custody, token allowlist, pause drill, upgrade path, and monitoring
 - **[API Documentation](https://depradarorg.github.io/DepRadar/api/)** — Rust API docs for the scanner toolkit
 
 ## Status & Roadmap
