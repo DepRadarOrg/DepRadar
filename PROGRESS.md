@@ -10,6 +10,12 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Filter bounties by ecosystem — #398
+
+- **What:** Added `frontend/src/lib/bountyEcosystem.ts` (`resolveBountyEcosystem`, `availableEcosystems`, `filterByEcosystem`) and wired an ecosystem `<select>` dropdown into `BountyList.tsx` persisted via the `?ecosystem=` URL query parameter.
+- **By:** foredstudio
+- **Closes:** #398
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
