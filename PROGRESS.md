@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### CI — Auto-label PRs by changed paths — #433
+
+- **What:** Added `.github/labeler.yml` mapping repository paths (`contracts/`, `frontend/`, `client/`, `src/typosquat/`, `src/cve/`, `src/crawler/`, `src/behavioral/`, `src/bin/`, `docs/`, `.github/`, `tests/`, `datasets/`) to existing area labels, and `.github/workflows/labeler.yml` running `actions/labeler@v5` on `pull_request_target`.
+- **Verified:** Validated YAML syntax for both `.github/labeler.yml` and `.github/workflows/labeler.yml` and confirmed all label names exist in the repository.
+- **By:** foredstudio
+- **Closes:** #433
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
