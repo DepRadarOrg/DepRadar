@@ -2082,3 +2082,16 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Client — export bounties as CSV — #419
+
+- **What:** `client/src/index.ts` adds a `--csv` flag (usable alone or with
+  `--all`) along with `escapeCsvField` and `formatBountiesCsv` to print RFC
+  4180 CSV with one row per bounty, properly quoting commas, quotes, and
+  newlines and serializing `bigint` fields.
+- **Tests:** `client/src/csv.test.ts` covers `--csv` flag parsing, RFC 4180
+  escaping (commas, embedded double quotes, newlines, bigints, Soroban enum
+  tuples), multi-row CSV export, and skipping missing (`null`) bounties.
+- **By:** foredstudio
+- **Closes:** #419
+- **Status:** In review.

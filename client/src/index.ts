@@ -18,13 +18,14 @@
  * --all fetches every bounty (using bounty_count) and its claims instead
  * of a single bounty. --json prints a single JSON document instead of the
  * human-readable output; combined with --all it includes every bounty.
+ * --csv prints RFC 4180 CSV with one row per bounty.
  */
 import { rpc } from "@stellar/stellar-sdk";
 
 export const DEFAULT_CONTRACT_ID = "CCPRQANY467KKE4ROKCNW6TH3LY3EPVFRXIXJ5V4VCYHLJKWZPOZYQJQ";
 export const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
 
-const BOOLEAN_FLAGS = new Set(["all", "json", "proof"]);
+const BOOLEAN_FLAGS = new Set(["all", "json", "csv", "proof"]);
 
 export interface ParsedArgs {
   bountyId: number;
@@ -32,6 +33,7 @@ export interface ParsedArgs {
   rpcUrl: string;
   all: boolean;
   json: boolean;
+  csv: boolean;
   proof: boolean;
 }
 
@@ -62,7 +64,7 @@ export function parseArgs(argv: string[], env: Env = process.env): ParsedArgs {
   const contractId = flags.get("contract") ?? env.DEPRADAR_CONTRACT_ID ?? DEFAULT_CONTRACT_ID;
   const rpcUrl = flags.get("rpc") ?? env.DEPRADAR_RPC_URL ?? DEFAULT_RPC_URL;
 
-  return { bountyId, contractId, rpcUrl, all: booleans.has("all"), json: booleans.has("json"), proof: booleans.has("proof") };
+  return { bountyId, contractId, rpcUrl, all: booleans.has("all"), json: booleans.has("json"), csv: booleans.has("csv"), proof: booleans.has("proof") };
 }
 
 export function bigIntReplacer(_key: string, value: unknown) {
@@ -103,7 +105,7 @@ export function formatOutput(input: FormatterInput): string[] {
   return lines;
 }
 
-interface BountyResult {
+export interface BountyResult {
   bounty_id: number;
   bounty: unknown;
   claims: unknown[];
@@ -139,6 +141,65 @@ export function proofHex(value: unknown): string | null {
   return Buffer.from(value).toString("hex");
 }
 
+
+export const CSV_COLUMNS = [
+  "bounty_id",
+  "creator",
+  "issue_ref",
+  "amount",
+  "token",
+  "status",
+  "created_at",
+  "deadline",
+  "claim_count",
+  "pending_claims",
+  "proof_ref",
+] as const;
+
+export function escapeCsvField(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  let raw: string;
+  if (typeof value === "bigint") {
+    raw = value.toString();
+  } else if (Array.isArray(value) && value.length === 1 && typeof value[0] === "string") {
+    raw = value[0];
+  } else if (typeof value === "object") {
+    raw = JSON.stringify(value, bigIntReplacer);
+  } else {
+    raw = String(value);
+  }
+  if (/[",\r\n]/.test(raw)) {
+    return `"${raw.replace(/"/g, '""')}"`;
+  }
+  return raw;
+}
+
+/** Formats fetched bounty results as RFC 4180 CSV (header + one row per non-null bounty). */
+export function formatBountiesCsv(results: BountyResult[]): string {
+  const lines: string[] = [CSV_COLUMNS.join(",")];
+  for (const entry of results) {
+    if (entry.bounty === null || entry.bounty === undefined || typeof entry.bounty !== "object") {
+      continue;
+    }
+    const b = entry.bounty as Record<string, unknown>;
+    const row = [
+      entry.bounty_id,
+      b.creator,
+      b.issue_ref ?? b.issueRef,
+      b.amount,
+      b.token,
+      b.status,
+      b.created_at ?? b.createdAt,
+      b.deadline,
+      b.claim_count ?? b.claimCount,
+      b.pending_claims ?? b.pendingClaims,
+      entry.proof_ref ?? "",
+    ].map(escapeCsvField);
+    lines.push(row.join(","));
+  }
+  return lines.join("\n");
+}
+
 function printBounty(result: BountyResult) {
   const { bounty_id: bountyId, bounty: rawBounty, claims: rawClaims } = result;
   console.log(`get_bounty(${bountyId}) =>`);
@@ -162,13 +223,13 @@ function printBounty(result: BountyResult) {
 }
 
 async function main() {
-  const { bountyId, contractId, rpcUrl, all, json, proof } = parseArgs(process.argv.slice(2));
+  const { bountyId, contractId, rpcUrl, all, json, csv, proof } = parseArgs(process.argv.slice(2));
   const server = new rpc.Server(rpcUrl);
 
   const health = await server.getHealth();
   const { result: count } = await server.queryContract(contractId, "bounty_count", {});
 
-  if (!json) {
+  if (!json && !csv) {
     console.log(`Connected to ${rpcUrl} (status: ${health.status}, latest ledger: ${health.latestLedger})`);
     console.log(`Contract: ${contractId}`);
     console.log(`Bounties created: ${count}\n`);
@@ -181,6 +242,11 @@ async function main() {
   const results: BountyResult[] = [];
   for (const id of bountyIds) {
     results.push(await fetchBounty(server, contractId, id, proof));
+  }
+
+  if (csv) {
+    console.log(formatBountiesCsv(results));
+    return;
   }
 
   if (json) {
