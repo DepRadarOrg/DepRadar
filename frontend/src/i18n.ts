@@ -10,6 +10,9 @@ const resources = {
         light: "Light",
         dark: "Dark",
       },
+      paused: {
+        banner: "The DepRadar router contract is currently paused. New bounties, claims, and payouts are temporarily disabled.",
+      },
       nav: {
         about: "About",
         leaderboard: "Leaderboard",

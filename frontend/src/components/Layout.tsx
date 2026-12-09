@@ -10,6 +10,7 @@ import {
   saveNetworkChoice,
   type NetworkPreset,
 } from "../config";
+import { isPaused } from "../lib/contract";
 import { shortAddress } from "../lib/format";
 import { WalletButton } from "../wallet/WalletButton";
 import { LanguageSelector } from "./LanguageSelector";
@@ -69,6 +70,20 @@ function NetworkSwitcher() {
 export function Layout() {
   const { pathname } = useLocation();
   const { t } = useTranslation();
+  const [contractPaused, setContractPaused] = useState(false);
+  useEffect(() => {
+    let active = true;
+    isPaused()
+      .then((paused) => {
+        if (active) setContractPaused(Boolean(paused));
+      })
+      .catch(() => {
+        if (active) setContractPaused(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -106,6 +121,11 @@ export function Layout() {
           </nav>
         </div>
       </header>
+      {contractPaused && (
+        <div className="paused-banner" role="alert">
+          {t("paused.banner")}
+        </div>
+      )}
       <main className="content">
         <Outlet />
       </main>
