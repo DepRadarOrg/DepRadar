@@ -2082,3 +2082,15 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Docs — How Wave contributors get paid — #424
+
+- **What:** Added `docs/wave-payouts.md` explaining the end-to-end Drips Wave
+  contribution flow, complexity-tier points-to-payout conversion, payout timing,
+  and official Drips documentation links, and linked it from `CONTRIBUTING.md`.
+- **Tests:** Verified all relative repository links (`CONTRIBUTING.md`,
+  `PROGRESS.md`, `docs/drips-integration.md`, `docs/wave-payouts.md`), external
+  Drips URLs, and referenced `cargo`/`npm` commands against the repository.
+- **By:** foredstudio
+- **Closes:** #424
+- **Status:** In review.

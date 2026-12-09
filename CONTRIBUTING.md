@@ -86,6 +86,13 @@ add the missing fixture — no code changes are needed.
 - Describe the motivation and the approach in the PR description.
 - Reference the issue being closed with `Closes #<number>`.
 
+## Getting paid via Drips Wave
+
+DepRadar rewards merged contributions through Drips Wave. See
+[`docs/wave-payouts.md`](docs/wave-payouts.md) for the full Wave flow, how
+points convert into payouts, payout timing, and links to the official Drips
+documentation.
+
 ## Questions
 
 Open an issue or comment on the relevant roadmap item — we are happy to help.
