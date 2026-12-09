@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Docs — move `docs/issue-*.md` into `docs/design/` — #451
+
+- **What:** Moved all `docs/issue-*.md` design notes into `docs/design/` with descriptive filenames, added an index at `docs/design/README.md`, and updated internal cross-links (`docs/design/ioc-rule-pack.md`).
+- **Tests:** Verified every link in `docs/design/README.md` and `docs/design/*.md` resolves to an existing file.
+- **By:** foredstudio
+- **Closes:** #451
+- **Status:** In review.
