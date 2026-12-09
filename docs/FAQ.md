@@ -65,3 +65,7 @@ Add an entry to `PROGRESS.md` describing what you changed and why, as required b
 ### Do I need to sign my commits?
 
 Follow the commit and sign-off rules in CONTRIBUTING.md. If it does not mention signing, follow the conventions of recently merged pull requests.
+
+### Where can I look up terminology used in the docs?
+
+See the [Glossary](glossary.md) for concise definitions of supply-chain, vulnerability, and protocol terms with links into the codebase.
