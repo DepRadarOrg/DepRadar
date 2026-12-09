@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Docs — `.depradarignore` format reference — #446
+
+- **What:** Added `docs/ignore.md` documenting `.depradarignore` syntax, required/optional fields (`package`, `reason`, `version`, `advisory`, `expires`), package-wide vs. advisory-scoped matching, UTC expiry semantics, and examples verified against `src/ignore.rs`, and linked it from `README.md`.
+- **Verified:** Checked all keys, parser constraints, and expiry rules against `src/ignore.rs`, and parsed the example `.depradarignore` with Python `tomllib`.
+- **By:** foredstudio
+- **Closes:** #446
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
