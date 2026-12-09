@@ -70,6 +70,12 @@ This asserts that:
 If the harness reports a missing fixture or a schema error, fix the data file or
 add the missing fixture — no code changes are needed.
 
+## Adding a popular-package dataset
+
+See [`docs/popular-package-datasets.md`](docs/popular-package-datasets.md) for
+the dataset file format, `scripts/update-datasets.py` workflow, validation
+tests, and how typosquatting scoring uses popularity ranks.
+
 ## Pull request checklist
 
 - [ ] The change is scoped to a single issue.

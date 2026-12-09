@@ -2082,3 +2082,16 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Docs — guide for adding a popular-package dataset — #448
+
+- **What:** Added `docs/popular-package-datasets.md` documenting the JSON schema
+  under `data/popular-packages/`, regeneration via `scripts/update-datasets.py`,
+  compile-time embedding and freshness/validity tests in
+  `src/typosquat/dataset.rs`, and how `src/typosquat/scanner.rs` weights matches
+  using `BkTree` and `popularity_rank`. Linked the guide from `CONTRIBUTING.md`.
+- **Tests:** Verified all referenced files, symbols, and markdown links against
+  the repository.
+- **By:** foredstudio
+- **Closes:** #448
+- **Status:** In review.
