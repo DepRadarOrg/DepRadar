@@ -3,14 +3,17 @@ import { useAsync } from "../lib/useAsync";
 import {
   getAdmin,
   getPendingAdmin,
+  listAllowedTokenMinimums,
   CONTRACT_ID,
   NETWORK,
 } from "../lib/contract";
+import { formatAmount, tokenSymbol } from "../lib/format";
 
 export function About() {
   const { t } = useTranslation();
   const admin = useAsync(getAdmin, "admin");
   const pendingAdmin = useAsync(getPendingAdmin, "pendingAdmin");
+  const tokenMinimums = useAsync(listAllowedTokenMinimums, "tokenMinimums");
 
   return (
     <div className="page about-page">
@@ -25,6 +28,36 @@ export function About() {
           <dt>{t("about.network")}</dt>
           <dd data-testid="network">{NETWORK ?? t("about.unknown")}</dd>
         </dl>
+      </section>
+
+      <section className="about-section" aria-labelledby="min-amounts-heading">
+        <h2 id="min-amounts-heading">{t("about.minAmounts")}</h2>
+        {tokenMinimums.status === "loading" && <p>{t("about.loadingMinAmounts")}</p>}
+        {tokenMinimums.status === "error" && (
+          <p className="error" role="alert">
+            {t("about.failedMinAmounts", { message: tokenMinimums.error.message })}
+          </p>
+        )}
+        {tokenMinimums.status === "success" && tokenMinimums.data.length === 0 && (
+          <p data-testid="no-allowed-tokens">{t("about.noAllowedTokens")}</p>
+        )}
+        {tokenMinimums.status === "success" && tokenMinimums.data.length > 0 && (
+          <dl className="about-details" data-testid="token-minimums">
+            {tokenMinimums.data.map((item) => {
+              const sym = tokenSymbol(item.token, item.symbol);
+              return (
+                <div key={item.token} data-testid={`token-min-${item.token}`}>
+                  <dt>{sym}</dt>
+                  <dd>
+                    {item.minAmount > 0n
+                      ? `${formatAmount(item.minAmount, item.decimals)} ${sym}`
+                      : t("about.noMinimum")}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        )}
       </section>
 
       <section className="about-section" aria-labelledby="admin-heading">
