@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Docs — mainnet deployment checklist — #396
+
+- **What:** Added a Mainnet Deployment Checklist to `DEPLOYMENT.md` covering audit status, admin key custody, token allowlist and minimum amounts, pause drill, upgrade path verification, and event monitoring, and linked it directly from `README.md`.
+- **Tests:** Verified all referenced docs (`docs/threat-model.md`, `docs/events.md`), anchor link (`DEPLOYMENT.md#mainnet-deployment-checklist`), and contract function names (`propose_admin`, `accept_admin`, `allow_token`, `is_token_allowed`, `set_min_amount`, `get_min_amount`, `set_paused`, `is_paused`, `get_admin`, `bounty_count`) against the repository.
+- **By:** foredstudio
+- **Closes:** #396
+- **Status:** In review.

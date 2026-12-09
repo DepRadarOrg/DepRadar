@@ -212,6 +212,44 @@ If this returns the expected admin address, the upgrade succeeded and all state 
 
 If an upgrade introduces issues, the admin can "roll back" by uploading the previous contract WASM and calling `upgrade` again with its hash. Since state is preserved, this restores the old behavior without data loss.
 
+## Mainnet Deployment Checklist
+
+Complete every item below before deploying or upgrading `deprader_router` on Stellar mainnet.
+
+### 1. Audit Status
+- [ ] Confirm the exact commit SHA to deploy has passed CI (`cargo test`, `cargo clippy -- -D warnings`, and contract tests in `contracts/deprader_router`).
+- [ ] Review [`docs/threat-model.md`](docs/threat-model.md) and confirm all critical/high findings from any security review or external audit are resolved and documented.
+- [ ] Record the deployed WASM SHA-256 hash (`sha256sum deprader_router_optimized.wasm`) in the release notes for reproducible verification.
+
+### 2. Admin Key Custody
+- [ ] Generate a dedicated mainnet admin identity separate from the deployer account; do **not** reuse testnet keys or pass `--fund` on mainnet.
+- [ ] Store the mainnet admin key in a hardware wallet or multisig setup (not a plain local file on a shared host).
+- [ ] If rotating from an initial deployer admin to a multisig/custody address, use the two-step transfer (`propose_admin` followed by `accept_admin`) and confirm via `get_admin` and `get_pending_admin`.
+
+### 3. Token Allowlist & Minimum Amounts
+- [ ] Decide the exact mainnet Stellar Asset Contract (SAC) addresses to support (e.g., native XLM SAC and audited USDC SAC).
+- [ ] Explicitly allowlist each approved token via `allow_token --token <TOKEN_SAC>` and verify with `is_token_allowed`.
+- [ ] Configure dust-prevention floors with `set_min_amount --token <TOKEN_SAC> --min_amount <STROOPS>` and verify with `get_min_amount`.
+- [ ] Verify that unapproved tokens are rejected on `create_bounty`.
+
+### 4. Pause & Emergency Drill
+- [ ] Run a pre-launch pause drill on testnet (and verify on mainnet before public announcement):
+  ```bash
+  stellar contract invoke --id <CONTRACT_ID> --source <ADMIN_ACCOUNT> --network mainnet -- set_paused --paused true
+  stellar contract invoke --id <CONTRACT_ID> --network mainnet -- is_paused
+  ```
+- [ ] Confirm mutating calls (`create_bounty`, `submit_claim`, `release`) fail with `Paused` while paused, then resume with `set_paused --paused false` and re-check `is_paused` returns `false`.
+
+### 5. Upgrade Path Verification
+- [ ] Confirm the contract exposes `upgrade` (admin-only) and rehearse a full `stellar contract install` + `upgrade --new_wasm_hash <WASM_HASH>` cycle on testnet first.
+- [ ] Verify state preservation (`get_admin`, `bounty_count`, active bounties/claims) and confirm the previous WASM hash is archived for immediate rollback if needed.
+- [ ] Document the exact rollback command sequence and verify the `upgraded` event is emitted.
+
+### 6. Monitoring & Alerting
+- [ ] Subscribe an indexer or monitoring job to the contract events documented in [`docs/events.md`](docs/events.md) — especially `pause`, `upgraded`, `admin_propose`, `admin_accept`, `released`, and `cancelled`.
+- [ ] Configure alerts on unexpected admin changes, `pause` state transitions, `upgraded` events, and RPC health against `https://soroban-mainnet.stellar.org`.
+- [ ] Update the mainnet contract ID across `README.md`, `client/`, and `frontend/` and confirm no stale testnet IDs remain using the `grep` command above.
+
 ## Network Endpoints
 
 - **Testnet RPC**: `https://soroban-testnet.stellar.org`
