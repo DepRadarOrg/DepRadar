@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Frontend — styled 404 page — #414
+
+- **What:** Added a dedicated styled `NotFound` page (`frontend/src/pages/NotFound.tsx`) with 404 display styling, localized message, and a return link to the bounty board (`/`), wired as the fallback route in `frontend/src/App.tsx`.
+- **Tests:** `frontend/src/pages/NotFound.test.tsx` verifies unknown routes render the 404 heading and back-to-board link and navigate to `/` when clicked; `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` pass.
+- **By:** foredstudio
+- **Closes:** #414
+- **Status:** In review.

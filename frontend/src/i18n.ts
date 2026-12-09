@@ -148,6 +148,7 @@ const resources = {
       },
       app: {
         notFound: "Page not found",
+        notFoundBody: "The page you requested does not exist on this dashboard.",
         backToBoard: "← Back to all bounties",
         bountyMissing: "Bounty #{{id}} was not found on-chain.",
       },
