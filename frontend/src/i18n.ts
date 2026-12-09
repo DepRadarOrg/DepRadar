@@ -153,6 +153,52 @@ const resources = {
       },
     },
   },
+  es: {
+    translation: {
+      theme: { label: "Tema de color", system: "Sistema", light: "Claro", dark: "Oscuro" },
+      nav: { about: "Acerca de", leaderboard: "Clasificación", github: "GitHub", newBounty: "Nueva recompensa" },
+      hero: {
+        eyebrow: "En vivo en Stellar Testnet",
+        titlePrefix: "Defensa",
+        titleAccent: "Autónoma de Dependencias",
+        lede: "Recompensas en Soroban para seguridad de paquetes de código abierto. Reclama recompensas con prueba de vulnerabilidad.",
+      },
+      board: {
+        title: "Recompensas",
+        filterAria: "Filtrar recompensas por estado",
+        loadMore: "Cargar más",
+        loadingMore: "Cargando…",
+        loadMoreError: "No se pudieron cargar más recompensas. Inténtalo de nuevo.",
+        searchLabel: "Buscar recompensas por nombre de paquete",
+        searchPlaceholder: "Buscar por paquete…",
+        searchClear: "Limpiar búsqueda",
+        noMatches: "Sin coincidencias",
+        sortLabel: "Ordenar recompensas",
+      },
+      sort: { newest: "Más recientes", reward: "Mayor recompensa", closing: "Cierran pronto", claims: "Más reclamos" },
+      filters: { all: "Todas", open: "Abiertas", paid: "Pagadas", refunded: "Reembolsadas" },
+      leaderboard: {
+        title: "Clasificación de Investigadores",
+        subtitle: "Principales investigadores de seguridad por pagos verificados y reclamos aceptados.",
+        rank: "Posición",
+        researcher: "Investigador",
+        bountiesSolved: "Recompensas Ganadas",
+        totalEarned: "Total Ganado",
+        empty: "Aún no se han pagado recompensas a investigadores.",
+      },
+      wallet: {
+        install: "Instalar Freighter",
+        connect: "Conectar billetera",
+        connecting: "Conectando…",
+        disconnect: "Desconectar",
+        networkMismatch: "La billetera está en {{wallet}}, pero DepRadar usa {{expected}}.",
+      },
+      footer: {
+        readOnly: "Lectura directa desde el contrato Soroban <0>deprader_router</0>.",
+        built: "Construido sobre Stellar Soroban",
+      },
+    },
+  },
 };
 
 i18n.use(initReactI18next).init({

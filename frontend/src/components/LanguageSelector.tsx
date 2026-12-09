@@ -13,6 +13,7 @@ export function LanguageSelector() {
         style={{ padding: "0.25rem 0.5rem", fontSize: "0.85rem", cursor: "pointer" }}
       >
         <option value="en">EN</option>
+        <option value="es">ES</option>
       </select>
     </div>
   );

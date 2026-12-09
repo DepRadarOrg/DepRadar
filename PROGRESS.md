@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Add Spanish (`es`) second language to i18n — #406
+
+- **What:** Added Spanish (`es`) translation resources in `frontend/src/i18n.ts` covering navigation, hero, board, sort, filters, leaderboard, wallet, and footer strings, and exposed `ES` in `LanguageSelector.tsx`.
+- **Tests:** `src/i18n.es.test.ts` switches language to `es` and verifies translated strings. Verified with `oxlint`, `tsc --noEmit --skipLibCheck`, and `vitest run`.
+- **By:** foredstudio
+- **Closes:** #406
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
