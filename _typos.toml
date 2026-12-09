@@ -1,0 +1,31 @@
+# Spell-check configuration for `crate-ci/typos`.
+# Excludes intentional typosquat test fixtures, datasets, and historical design notes.
+
+[files]
+extend-exclude = [
+  "tests/fixtures/**",
+  "datasets/**",
+  "data/**",
+  "docs/issue-*.md",
+  "src/report/snapshots/**",
+  "Cargo.lock",
+  "**/package-lock.json",
+]
+
+[default.extend-words]
+# Project and Stellar/Soroban domain terms
+deprader = "deprader"
+depradar = "depradar"
+soroban = "soroban"
+stroops = "stroops"
+scval = "scval"
+typosquat = "typosquat"
+typosquats = "typosquats"
+typosquatting = "typosquatting"
+combosquat = "combosquat"
+combosquats = "combosquats"
+oxlint = "oxlint"
+# Intentional typosquat examples used in docs and tests
+expresss = "expresss"
+reqeusts = "reqeusts"
+lodahs = "lodahs"
