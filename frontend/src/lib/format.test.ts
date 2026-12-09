@@ -179,3 +179,17 @@ describe("review window", () => {
     expect(timeLeft(reclaim, reclaim)).toBeNull();
   });
 });
+
+describe("formatAmount with locales", () => {
+  it("formats grouping and decimal separators for en locale", () => {
+    expect(formatAmount(12_345_678_900_000n, 7, "en")).toBe("1,234,567.89");
+    expect(formatAmount(52_500_000n, 7, "en")).toBe("5.25");
+    expect(formatAmount(-12_345_600_000n, 7, "en")).toBe("-1,234.56");
+  });
+  it("formats grouping and decimal separators for de locale", () => {
+    expect(formatAmount(12_345_678_900_000n, 7, "de")).toBe("1.234.567,89");
+    expect(formatAmount(52_500_000n, 7, "de")).toBe("5,25");
+    expect(formatAmount(-12_345_600_000n, 7, "de")).toBe("-1.234,56");
+    expect(formatAmount(1n, 7, "de")).toBe("0,0000001");
+  });
+});
