@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### DevEx — per-area CODEOWNERS — #439
+
+- **What:** Updated `.github/CODEOWNERS` with explicit per-area ownership rules for `/contracts/`, `/frontend/`, `/src/`, `/crates/`, and `/.github/` in addition to the default fallback owner.
+- **Tests:** Verified every referenced path exists in the repository and matches GitHub CODEOWNERS syntax.
+- **By:** foredstudio
+- **Closes:** #439
+- **Status:** In review.

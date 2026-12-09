@@ -1,10 +1,18 @@
-# GitHub requests a review from these owners whenever a pull request touches
-# a matching path. The LAST matching rule wins.
+# Per-area code owners for DepRadar
+# See https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
 
-*                    @ALLEN-AYODEJI
+# Default fallback owner
+* @ALLEN-AYODEJI
 
-/contracts/          @ALLEN-AYODEJI
-/src/                @ALLEN-AYODEJI
-/client/             @ALLEN-AYODEJI
-/frontend/           @ALLEN-AYODEJI
-/.github/            @ALLEN-AYODEJI
+# On-chain Soroban bounty router contracts
+/contracts/ @ALLEN-AYODEJI
+
+# Web dashboard frontend
+/frontend/ @ALLEN-AYODEJI
+
+# Off-chain Rust scanner, crawler, and CLI
+/src/ @ALLEN-AYODEJI
+/crates/ @ALLEN-AYODEJI
+
+# CI workflows, security scanning, and repository automation
+/.github/ @ALLEN-AYODEJI
