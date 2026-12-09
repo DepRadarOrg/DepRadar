@@ -33,6 +33,8 @@ const resources = {
         searchClear: "Clear search",
         noMatches: "No matches",
         sortLabel: "Sort bounties",
+        ecosystemLabel: "Filter by ecosystem",
+        ecosystemAll: "All ecosystems",
       },
       sort: {
         newest: "Newest",

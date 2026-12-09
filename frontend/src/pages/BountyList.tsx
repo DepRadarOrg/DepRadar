@@ -8,6 +8,7 @@ import { Empty, ErrorState, Skeleton } from "../components/ui";
 import { listBountiesPage, type BountyPage } from "../lib/contract";
 import { formatAmount } from "../lib/format";
 import { boardStats } from "../lib/insights";
+import { availableEcosystems, filterByEcosystem } from "../lib/bountyEcosystem";
 import { filterByIssueRef } from "../lib/bountySearch";
 import { DEFAULT_SORT, isSortKey, SORT_KEYS, sortBounties, type SortKey } from "../lib/bountySort";
 import type { Bounty, BountyStatus } from "../lib/types";
@@ -38,9 +39,13 @@ export function BountyList() {
   const bounties = firstPage ? [...firstPage.bounties, ...more.flatMap((p) => p.bounties)] : [];
   const nextBeforeId = more.length > 0 ? more[more.length - 1].nextBeforeId : (firstPage?.nextBeforeId ?? null);
   const byStatus = filter.status ? bounties.filter((b) => b.status === filter.status) : bounties;
+  const ecosystems = availableEcosystems(bounties);
+  const ecosystemParam = params.get("ecosystem")?.toLowerCase() ?? "all";
+  const activeEcosystem = ecosystems.includes(ecosystemParam) ? ecosystemParam : "all";
+  const byEcosystem = filterByEcosystem(byStatus, activeEcosystem);
   const sortParam = params.get("sort");
   const sortKey: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT;
-  const shown = sortBounties(filterByIssueRef(byStatus, query), sortKey);
+  const shown = sortBounties(filterByIssueRef(byEcosystem, query), sortKey);
   const searching = query.trim() !== "";
 
   /** Updates one query-string param, keeping the others (e.g. sort when a chip is clicked). */
@@ -110,6 +115,21 @@ export function BountyList() {
               );
             })}
           </div>
+          {ecosystems.length > 0 && (
+            <select
+              className="sort-select"
+              aria-label={t("board.ecosystemLabel")}
+              value={activeEcosystem}
+              onChange={(e) => setParam("ecosystem", e.target.value === "all" ? null : e.target.value)}
+            >
+              <option value="all">{t("board.ecosystemAll")}</option>
+              {ecosystems.map((eco) => (
+                <option key={eco} value={eco}>
+                  {eco}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             className="sort-select"
             aria-label={t("board.sortLabel")}
