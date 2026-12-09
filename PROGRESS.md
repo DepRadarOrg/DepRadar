@@ -10,6 +10,20 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Docs — Project glossary — #450
+
+- **What:** Added `docs/glossary.md` defining supply-chain detection terms (`typosquat`, `combosquat`, `homoglyph`, `dependency confusion`, `lockfile`, `behavioral analysis`), vulnerability intelligence terms (`OSV`, `KEV`, `EPSS`, `SARIF`, `.depradarignore`), and protocol terms (`deprader_router`, `proof_ref`, `review window`, `Drips Wave`) with links into the codebase, and linked it from `README.md` and `docs/FAQ.md`.
+- **Verified:** Automated link check verified all relative file/directory links in `docs/glossary.md` and `docs/FAQ.md` resolve to existing paths in the repo.
+- **By:** foredstudio
+- **Closes:** #450
+
+### Devex — Replace `unwrap()` / `expect()` in `src/crawler` non-test code — #441
+
+- **What:** Replaced the `filter` + `.expect("filtered to timestamp strings")` chain in `src/crawler/npm.rs` with `filter_map` returning `(&String, &str)` directly, eliminating the last non-test `unwrap()`/`expect()` across `src/crawler/`.
+- **Verified:** Audited all files in `src/crawler/` (0 non-test `unwrap()`/`expect()` calls remaining); `cargo fmt --check`, `cargo clippy --lib -- -D warnings`, and `cargo test --lib crawler` pass.
+- **By:** foredstudio
+- **Closes:** #441
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
