@@ -2082,3 +2082,16 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Frontend — Stellar Expert links for addresses and contract — #403
+
+- **What:** Exported a network-parameterized `explorerFor(network)` URL builder
+  in `frontend/src/config.ts` (`testnet` and `public`) and ensured
+  `AddressLink` in `frontend/src/components/ui.tsx` renders Stellar Expert links
+  with optional copy support for both account (`G...`) and contract (`C...`)
+  addresses.
+- **Tests:** `frontend/src/config.test.ts` covers `contract`, `account`, and
+  `tx` URL generation for both `testnet` and `public` networks.
+- **By:** foredstudio
+- **Closes:** #403
+- **Status:** In review.
