@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### CI — minimum supported Rust version (MSRV) check — #430
+
+- **What:** Declared `rust-version = "1.85.0"` in `Cargo.toml` and added an `msrv` job to `.github/workflows/ci.yml` that runs `cargo check --workspace --all-targets --locked` on Rust 1.85.0.
+- **Tests:** Validated `.github/workflows/ci.yml` YAML syntax and `Cargo.toml` manifest.
+- **By:** foredstudio
+- **Closes:** #430
+- **Status:** In review.
