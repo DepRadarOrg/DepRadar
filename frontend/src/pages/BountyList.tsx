@@ -204,12 +204,13 @@ export function BountyList() {
 }
 
 function HeroStats({ bounties }: { bounties: Bounty[] | null }) {
+  const { t } = useTranslation();
   const stats = bounties && boardStats(bounties);
   const items = [
-    { label: "XLM paid to researchers", value: stats && formatAmount(stats.paidXlm), accent: true },
-    { label: "XLM locked in open bounties", value: stats && formatAmount(stats.lockedXlm) },
-    { label: "Bounties funded", value: stats && String(stats.total) },
-    { label: "Claims submitted", value: stats && String(stats.claims) },
+    { label: t("hero.stats.paidXlm"), value: stats && formatAmount(stats.paidXlm), accent: true },
+    { label: t("hero.stats.lockedXlm"), value: stats && formatAmount(stats.lockedXlm) },
+    { label: t("hero.stats.funded"), value: stats && String(stats.total) },
+    { label: t("hero.stats.claims"), value: stats && String(stats.claims) },
   ];
   return (
     <dl className="hero-stats">
