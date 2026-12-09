@@ -170,6 +170,61 @@ export async function listClaims(bounty: Bounty): Promise<Claim[]> {
   return claims.filter((c): c is Claim => c !== null);
 }
 
+/** Whether `token` is allowed for creating bounties. */
+export async function isTokenAllowed(token: string): Promise<boolean> {
+  return Boolean(await query("is_token_allowed", { token }));
+}
+
+/** Minimum bounty amount for `token` in raw stroops/base units (`0n` when unset). */
+export async function getMinAmount(token: string): Promise<bigint> {
+  const raw = await query("get_min_amount", { token });
+  return raw == null ? 0n : BigInt(raw as bigint | number | string);
+}
+
+export interface TokenMinimum {
+  token: string;
+  symbol: string;
+  decimals: number;
+  minAmount: bigint;
+}
+
+/**
+ * Reads allowed tokens (starting from native XLM SAC and any distinct tokens
+ * observed on-chain) and fetches each allowed token's `get_min_amount` and display metadata.
+ */
+export async function listAllowedTokenMinimums(): Promise<TokenMinimum[]> {
+  const candidates = new Set<string>();
+  const { NATIVE_XLM_SAC } = await import("../config");
+  if (NATIVE_XLM_SAC) candidates.add(NATIVE_XLM_SAC);
+  try {
+    const bounties = await listBounties();
+    for (const b of bounties) {
+      if (b.token) candidates.add(b.token);
+    }
+  } catch {
+    // Fall back to configured native SAC if bounty listing fails.
+  }
+
+  const tokens = Array.from(candidates);
+  const allowedFlags = await Promise.all(tokens.map((t) => isTokenAllowed(t).catch(() => false)));
+  const allowed = tokens.filter((_, i) => allowedFlags[i]);
+
+  return Promise.all(
+    allowed.map(async (token) => {
+      const [minAmount, info] = await Promise.all([
+        getMinAmount(token),
+        getTokenInfo(token).catch(() => ({ symbol: "", decimals: 7 })),
+      ]);
+      return {
+        token,
+        symbol: info.symbol,
+        decimals: info.decimals,
+        minAmount,
+      };
+    }),
+  );
+}
+
 /** Whether the contract is paused. `cancel_bounty` refuses non-admin callers while it is. */
 export async function isPaused(): Promise<boolean> {
   return Boolean(await query("is_paused"));

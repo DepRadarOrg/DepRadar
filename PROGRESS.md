@@ -2082,3 +2082,15 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Frontend — per-token minimum bounty amounts on About — #402
+
+- **What:** Added `isTokenAllowed`, `getMinAmount`, and `listAllowedTokenMinimums`
+  in `frontend/src/lib/contract.ts`, plus a Minimum Bounty Amounts section on
+  `frontend/src/pages/About.tsx` (with i18n strings in `frontend/src/i18n.ts`)
+  showing formatted per-token minimum bounty amounts for each allowed token.
+- **Tests:** Added `frontend/src/pages/About.test.tsx` with mocked contract reads
+  covering populated minimums, empty allowed-token list, and RPC error state.
+- **By:** foredstudio
+- **Closes:** #402
+- **Status:** In review.
