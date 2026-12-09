@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Language switcher persistence and dynamic locale list — #407
+
+- **What:** Enhanced `LanguageSelector.tsx` to enumerate locales dynamically from `i18n.options.resources` and persist/restore user language choice via `localStorage` (`depradar.language`) with safe storage fallbacks.
+- **Tests:** `LanguageSelector.test.tsx` verifies rendering and `localStorage` persistence. Verified with `oxlint`, `tsc --noEmit --skipLibCheck`, and `vitest run`.
+- **By:** foredstudio
+- **Closes:** #407
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
