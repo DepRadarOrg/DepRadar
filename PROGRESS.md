@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Frontend — locale-aware amount formatting — #405
+
+- **What:** Updated `formatAmount` in `frontend/src/lib/format.ts` to format token amounts with `Intl.NumberFormat` after applying token decimals, accepting an optional `locale` parameter (defaulting to `"en-US"`) while preserving exact `BigInt` precision.
+- **Tests:** Added unit tests for `en` and `de` locales in `frontend/src/lib/format.test.ts` covering thousands grouping, decimal separators, negatives, and sub-unit precision.
+- **By:** foredstudio
+- **Closes:** #405
+- **Status:** In review.

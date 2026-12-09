@@ -4,16 +4,28 @@ import { NATIVE_XLM_SAC } from "../config";
 export const DEFAULT_DECIMALS = 7;
 
 /**
- * Formats a raw token amount (e.g. 50000000n stroops) as "5" or "5.25".
+ * Formats a raw token amount (e.g. 50000000n stroops) using `Intl.NumberFormat`
+ * after applying token decimals (e.g. "1,234.56" in `en-US`, "1.234,56" in `de-DE`).
  * `decimals` comes from the token contract; it defaults to 7 (Stellar assets).
+ * `locale` defaults to `"en-US"` when omitted.
  */
-export function formatAmount(raw: bigint, decimals: number = DEFAULT_DECIMALS): string {
+export function formatAmount(
+  raw: bigint,
+  decimals: number = DEFAULT_DECIMALS,
+  locale: string = "en-US",
+): string {
   const scale = 10n ** BigInt(decimals);
   const negative = raw < 0n;
   const abs = negative ? -raw : raw;
   const whole = abs / scale;
   const frac = decimals === 0 ? "" : (abs % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
-  return `${negative ? "-" : ""}${whole.toLocaleString("en-US")}${frac ? `.${frac}` : ""}`;
+  const nf = new Intl.NumberFormat(locale, { useGrouping: true });
+  const wholeFormatted = nf.format(whole);
+  const decimalSep = nf.formatToParts(1.1).find((p) => p.type === "decimal")?.value ?? ".";
+  const minusSign = negative
+    ? (nf.formatToParts(-1).find((p) => p.type === "minusSign")?.value ?? "-")
+    : "";
+  return `${minusSign}${wholeFormatted}${frac ? `${decimalSep}${frac}` : ""}`;
 }
 
 /** "XLM" for native, the token's `symbol()` when known, else a shortened address. */
