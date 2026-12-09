@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### CI — run tests on macOS and Windows — #429
+
+- **What:** Expanded the `test` job in `.github/workflows/ci.yml` to a cross-platform strategy matrix (`ubuntu-latest`, `macos-latest`, `windows-latest`) with per-OS `Swatinem/rust-cache@v2` keys and `fail-fast: false`.
+- **Tests:** Validated `.github/workflows/ci.yml` YAML structure and matrix keys.
+- **By:** foredstudio
+- **Closes:** #429
+- **Status:** In review.
