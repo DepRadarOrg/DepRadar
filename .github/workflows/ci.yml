@@ -76,6 +76,18 @@ jobs:
       - name: Build deprader_router
         run: cargo build -p deprader-router --target wasm32v1-none --release --locked
 
+  msrv:
+    name: MSRV (1.85.0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: msrv-1.85.0
+      - name: Check workspace with MSRV
+        run: cargo check --workspace --all-targets --locked
+
   self-scan:
     name: scan own lockfiles
     runs-on: ubuntu-latest
