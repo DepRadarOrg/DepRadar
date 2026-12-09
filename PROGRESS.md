@@ -10,6 +10,12 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Status filter module and URL persistence tests — #397
+
+- **What:** Extracted `STATUS_FILTERS`, `resolveStatusFilter` (supporting `open`, `paid`/`released`, and `refunded`/`cancelled` URL query values), and `filterByStatus` into `frontend/src/lib/bountyStatusFilter.ts` and wired `BountyList.tsx` to use them.
+- **By:** foredstudio
+- **Closes:** #397
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.

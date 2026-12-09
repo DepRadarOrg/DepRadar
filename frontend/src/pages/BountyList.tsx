@@ -9,19 +9,13 @@ import { listBountiesPage, type BountyPage } from "../lib/contract";
 import { formatAmount } from "../lib/format";
 import { boardStats } from "../lib/insights";
 import { filterByIssueRef } from "../lib/bountySearch";
+import { STATUS_FILTERS, filterByStatus, resolveStatusFilter } from "../lib/bountyStatusFilter";
 import { DEFAULT_SORT, isSortKey, SORT_KEYS, sortBounties, type SortKey } from "../lib/bountySort";
-import type { Bounty, BountyStatus } from "../lib/types";
+import type { Bounty } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 
 const SEARCH_DEBOUNCE_MS = 150;
-
-const FILTERS: { key: string; label: string; status?: BountyStatus }[] = [
-  { key: "all", label: "filters.all" },
-  { key: "open", label: "filters.open", status: "Open" },
-  { key: "paid", label: "filters.paid", status: "Released" },
-  { key: "refunded", label: "filters.refunded", status: "Cancelled" },
-];
 
 export function BountyList() {
   const { t } = useTranslation();
@@ -30,14 +24,14 @@ export function BountyList() {
   const [more, setMore] = useState<BountyPage[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
-  const filter = FILTERS.find((f) => f.key === params.get("status")) ?? FILTERS[0];
+  const filter = resolveStatusFilter(params.get("status"));
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
 
   const firstPage = state.status === "success" ? state.data : null;
   const bounties = firstPage ? [...firstPage.bounties, ...more.flatMap((p) => p.bounties)] : [];
   const nextBeforeId = more.length > 0 ? more[more.length - 1].nextBeforeId : (firstPage?.nextBeforeId ?? null);
-  const byStatus = filter.status ? bounties.filter((b) => b.status === filter.status) : bounties;
+  const byStatus = filterByStatus(bounties, filter);
   const sortParam = params.get("sort");
   const sortKey: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT;
   const shown = sortBounties(filterByIssueRef(byStatus, query), sortKey);
@@ -93,7 +87,7 @@ export function BountyList() {
         <div className="board-head">
           <h2>{t("board.title")}</h2>
           <div className="chips" role="tablist" aria-label={t("board.filterAria")}>
-            {FILTERS.map((f) => {
+            {STATUS_FILTERS.map((f) => {
               const count = f.status ? bounties.filter((b) => b.status === f.status).length : bounties.length;
               return (
                 <button
