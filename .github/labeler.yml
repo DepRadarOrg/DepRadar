@@ -1,0 +1,70 @@
+contract:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'contracts/**'
+
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'frontend/**'
+
+client:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'client/**'
+
+typosquat:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/typosquat/**'
+
+cve:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/cve/**'
+
+crawler:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/crawler/**'
+
+behavioral:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/behavioral/**'
+
+scanner:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/lockfile/**'
+          - 'src/pipeline.rs'
+          - 'src/registry/**'
+
+cli:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/bin/**'
+          - 'src/config.rs'
+          - 'src/ignore.rs'
+          - 'src/report/**'
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '**/*.md'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+
+testing:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'tests/**'
+
+data:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'datasets/**'
