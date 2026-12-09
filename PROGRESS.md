@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Mobile layout pass (<=640px) — #412
+
+- **What:** Added `@media (max-width: 640px)` responsive rules in `frontend/src/index.css` for wrapping header navigation, stacked board filters/search controls, horizontally scrollable status chips, single-column bounty grid, and `min-height: 44px` touch targets.
+- **Tests:** `src/mobileLayout.test.ts` asserts mobile breakpoint, touch-target height, and single-column grid rules. Verified with `oxlint`, `tsc --noEmit --skipLibCheck`, and `vitest run`.
+- **By:** foredstudio
+- **Closes:** #412
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
