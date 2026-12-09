@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### CI — OpenSSF Scorecard workflow — #427
+
+- **What:** Added `.github/workflows/scorecard.yml` running `ossf/scorecard-action@v2.4.1` with SARIF upload to the GitHub Security tab and artifact retention, plus the OpenSSF Scorecard badge in `README.md`.
+- **Tests:** Validated workflow YAML structure and least-privilege permissions (`contents: read`, `security-events: write`, `id-token: write`).
+- **By:** foredstudio
+- **Closes:** #427
+- **Status:** In review.
