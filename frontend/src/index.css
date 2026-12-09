@@ -1236,3 +1236,29 @@ a.card:hover {
   align-items: center;
   flex-wrap: wrap;
 }
+
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.75rem;
+  min-height: 50vh;
+  padding: 3rem 1.5rem;
+}
+
+.not-found-code {
+  margin: 0;
+  font-family: var(--mono, monospace);
+  font-size: clamp(3.5rem, 10vw, 5.5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  opacity: 0.85;
+}
+
+.not-found-body {
+  margin: 0 0 0.75rem;
+  max-width: 34ch;
+}
