@@ -18,13 +18,16 @@
  * --all fetches every bounty (using bounty_count) and its claims instead
  * of a single bounty. --json prints a single JSON document instead of the
  * human-readable output; combined with --all it includes every bounty.
+ * --watch polls bounty_count on an interval (--interval <ms>, default 5000)
+ * and prints new bounties as they appear.
  */
 import { rpc } from "@stellar/stellar-sdk";
 
 export const DEFAULT_CONTRACT_ID = "CCPRQANY467KKE4ROKCNW6TH3LY3EPVFRXIXJ5V4VCYHLJKWZPOZYQJQ";
 export const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
+export const DEFAULT_WATCH_INTERVAL_MS = 5000;
 
-const BOOLEAN_FLAGS = new Set(["all", "json", "proof"]);
+const BOOLEAN_FLAGS = new Set(["all", "json", "proof", "watch"]);
 
 export interface ParsedArgs {
   bountyId: number;
@@ -33,6 +36,8 @@ export interface ParsedArgs {
   all: boolean;
   json: boolean;
   proof: boolean;
+  watch: boolean;
+  intervalMs: number;
 }
 
 export type Env = Record<string, string | undefined>;
@@ -59,10 +64,25 @@ export function parseArgs(argv: string[], env: Env = process.env): ParsedArgs {
     throw new Error(`--bounty-id must be a non-negative integer, got: ${rawBountyId}`);
   }
 
+  const rawInterval = flags.get("interval") ?? String(DEFAULT_WATCH_INTERVAL_MS);
+  const intervalMs = Number(rawInterval);
+  if (!Number.isInteger(intervalMs) || intervalMs <= 0) {
+    throw new Error(`--interval must be a positive integer (ms), got: ${rawInterval}`);
+  }
+
   const contractId = flags.get("contract") ?? env.DEPRADAR_CONTRACT_ID ?? DEFAULT_CONTRACT_ID;
   const rpcUrl = flags.get("rpc") ?? env.DEPRADAR_RPC_URL ?? DEFAULT_RPC_URL;
 
-  return { bountyId, contractId, rpcUrl, all: booleans.has("all"), json: booleans.has("json"), proof: booleans.has("proof") };
+  return {
+    bountyId,
+    contractId,
+    rpcUrl,
+    all: booleans.has("all"),
+    json: booleans.has("json"),
+    proof: booleans.has("proof"),
+    watch: booleans.has("watch"),
+    intervalMs,
+  };
 }
 
 export function bigIntReplacer(_key: string, value: unknown) {
@@ -103,14 +123,18 @@ export function formatOutput(input: FormatterInput): string[] {
   return lines;
 }
 
-interface BountyResult {
+export interface ContractQueryClient {
+  queryContract(contractId: string, method: string, args: Record<string, unknown>): Promise<{ result: unknown }>;
+}
+
+export interface BountyResult {
   bounty_id: number;
   bounty: unknown;
   claims: unknown[];
   proof_ref?: string | null;
 }
 
-async function fetchBounty(server: rpc.Server, contractId: string, bountyId: number, proof: boolean): Promise<BountyResult> {
+export async function fetchBounty(server: ContractQueryClient, contractId: string, bountyId: number, proof: boolean): Promise<BountyResult> {
   const { result: bounty } = await server.queryContract(contractId, "get_bounty", { bounty_id: bountyId });
   const claims: unknown[] = [];
   if (bounty !== null) {
@@ -139,6 +163,87 @@ export function proofHex(value: unknown): string | null {
   return Buffer.from(value).toString("hex");
 }
 
+
+export interface PollResult {
+  count: number;
+  newBounties: BountyResult[];
+}
+
+/** Polls bounty_count once and fetches any bounties created since lastSeenCount. */
+export async function pollNewBounties(
+  server: ContractQueryClient,
+  contractId: string,
+  lastSeenCount: number,
+  proof = false,
+): Promise<PollResult> {
+  const { result: rawCount } = await server.queryContract(contractId, "bounty_count", {});
+  const count = Number(rawCount);
+  const newBounties: BountyResult[] = [];
+  if (Number.isFinite(count) && count > lastSeenCount) {
+    for (let id = lastSeenCount + 1; id <= count; id += 1) {
+      newBounties.push(await fetchBounty(server, contractId, id, proof));
+    }
+    return { count, newBounties };
+  }
+  return { count: lastSeenCount, newBounties };
+}
+
+export function delayWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export interface WatchOptions {
+  contractId: string;
+  initialCount: number;
+  intervalMs: number;
+  proof?: boolean;
+  onBounty: (result: BountyResult) => void;
+  signal?: AbortSignal;
+  maxPolls?: number;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
+/** Continuously polls bounty_count and emits newly created bounties until aborted or maxPolls is reached. */
+export async function watchBounties(server: ContractQueryClient, options: WatchOptions): Promise<number> {
+  const {
+    contractId,
+    initialCount,
+    intervalMs,
+    proof = false,
+    onBounty,
+    signal,
+    maxPolls,
+    sleep = delayWithAbort,
+  } = options;
+
+  let lastSeen = initialCount;
+  let polls = 0;
+
+  while (!signal?.aborted && (maxPolls === undefined || polls < maxPolls)) {
+    await sleep(intervalMs, signal);
+    if (signal?.aborted) break;
+    const { count, newBounties } = await pollNewBounties(server, contractId, lastSeen, proof);
+    lastSeen = count;
+    for (const bounty of newBounties) {
+      onBounty(bounty);
+    }
+    polls += 1;
+  }
+
+  return lastSeen;
+}
+
 function printBounty(result: BountyResult) {
   const { bounty_id: bountyId, bounty: rawBounty, claims: rawClaims } = result;
   console.log(`get_bounty(${bountyId}) =>`);
@@ -162,7 +267,7 @@ function printBounty(result: BountyResult) {
 }
 
 async function main() {
-  const { bountyId, contractId, rpcUrl, all, json, proof } = parseArgs(process.argv.slice(2));
+  const { bountyId, contractId, rpcUrl, all, json, proof, watch, intervalMs } = parseArgs(process.argv.slice(2));
   const server = new rpc.Server(rpcUrl);
 
   const health = await server.getHealth();
@@ -172,6 +277,38 @@ async function main() {
     console.log(`Connected to ${rpcUrl} (status: ${health.status}, latest ledger: ${health.latestLedger})`);
     console.log(`Contract: ${contractId}`);
     console.log(`Bounties created: ${count}\n`);
+  }
+
+  if (watch) {
+    const initialCount = Number(count);
+    if (!json) {
+      console.log(`Watching for new bounties every ${intervalMs}ms (starting after #${initialCount})...`);
+    }
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    try {
+      await watchBounties(server, {
+        contractId,
+        initialCount,
+        intervalMs,
+        proof,
+        signal: controller.signal,
+        onBounty: (result) => {
+          if (json) {
+            console.log(JSON.stringify(result, bigIntReplacer));
+          } else {
+            console.log(`\n[new bounty #${result.bounty_id}]`);
+            printBounty(result);
+          }
+        },
+      });
+    } finally {
+      process.off("SIGINT", stop);
+      process.off("SIGTERM", stop);
+    }
+    return;
   }
 
   const bountyIds = all

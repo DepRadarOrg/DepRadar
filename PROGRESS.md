@@ -2082,3 +2082,17 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Client — `--watch` mode that prints new bounties — #420
+
+- **What:** `client/src/index.ts` adds `--watch` and `--interval <ms>` flags
+  plus testable `pollNewBounties` and `watchBounties` helpers that poll
+  `bounty_count` on an interval and print newly created bounties (with claims
+  and optional `--proof`, in human-readable or `--json` format) until
+  interrupted.
+- **Tests:** `client/src/watch.test.ts` exercises flag parsing, single-poll
+  diffing, multi-poll watching against a mocked RPC client, and graceful
+  `AbortSignal` cancellation.
+- **By:** foredstudio
+- **Closes:** #420
+- **Status:** In review.
