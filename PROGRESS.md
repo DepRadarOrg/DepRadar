@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Devex — Replace `unwrap()` / `expect()` in `src/cve` non-test code — #442
+
+- **What:** Replaced `.expect(...)` with `.map_err(OsvClientError::Request)?` in `get_vulnerability_at` and `query_osv_batch_at` inside `src/cve/osv_client.rs`, and documented the static-config invariant on `OsvClient::with_base_url` (which returns `Self` for `Default`). Audited all other `src/cve/` modules (`epss.rs`, `kev.rs`, `remediation.rs`, `severity.rs`, `mod.rs`) and confirmed zero undocumented non-test `unwrap()`/`expect()` calls remain.
+- **Verified:** `rustfmt --edition 2021 --check src/cve/osv_client.rs` and automated non-test `unwrap()`/`expect()` audit pass.
+- **By:** foredstudio
+- **Closes:** #442
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.

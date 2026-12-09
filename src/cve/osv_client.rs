@@ -320,6 +320,8 @@ impl OsvClient {
     /// slash), e.g. a mock server in tests.
     pub fn with_base_url(base_url: &str) -> Self {
         Self {
+            // Invariant: static timeout-only reqwest client configuration is infallible
+            // on supported TLS backends; constructor returns Self for Default compatibility.
             http: reqwest::blocking::Client::builder()
                 .timeout(REQUEST_TIMEOUT)
                 .build()
@@ -510,7 +512,7 @@ fn get_vulnerability_at(base_url: &str, id: &str) -> Result<OsvVulnerability, Os
     let response = reqwest::blocking::Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .build()
-        .expect("static reqwest client config is valid")
+        .map_err(OsvClientError::Request)?
         .get(format!("{base_url}/v1/vulns/{id}"))
         .send()
         .map_err(OsvClientError::Request)?;
@@ -575,7 +577,7 @@ fn query_osv_batch_at<Q: BatchQuery>(
     let client = reqwest::blocking::Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .build()
-        .expect("static reqwest client config is valid");
+        .map_err(OsvClientError::Request)?;
     let mut results = Vec::with_capacity(queries.len());
 
     for chunk in queries.chunks(OSV_BATCH_LIMIT) {
