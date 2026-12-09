@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Docs — Guide for adding a new lockfile parser — #447
+
+- **What:** Added `docs/adding-a-lockfile-parser.md` walking contributors through the `Dependency` model (`src/model.rs`), implementing a parser module under `src/lockfile/`, registering `LockfileKind`/`detect`/`parse_file` in `src/lockfile/mod.rs`, adding fixtures under `tests/fixtures/`, and running `tests/scan_lockfile.rs`, and linked it from `CONTRIBUTING.md`.
+- **Verified:** Checked all referenced source files, fixtures, and commands against the repository; automated link check passed (100% valid paths).
+- **By:** foredstudio
+- **Closes:** #447
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
