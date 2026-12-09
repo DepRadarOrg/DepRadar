@@ -141,6 +141,13 @@ const resources = {
         refunds: "Refunds",
         refundsRule1: "The creator can cancel after the deadline if no claims are pending.",
         refundsRule2: "The creator can also cancel if the review window has expired.",
+        funding: "Drips funding",
+        fundingIntro: "DepRadar receives open-source funding and distributes contributor rewards through Drips.",
+        fundingLink: "View DepRadar on Drips",
+        fundingSplitsHeading: "Current splits",
+        loadingFunding: "Loading Drips splits…",
+        failedFunding: "Live Drips splits are currently unavailable.",
+        noFundingSplits: "No active splits published yet.",
       },
       footer: {
         readOnly: "Read-only testnet client. Contracts execute on <0>Stellar</0>.",

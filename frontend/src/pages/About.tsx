@@ -6,11 +6,13 @@ import {
   CONTRACT_ID,
   NETWORK,
 } from "../lib/contract";
+import { DRIPS_PROJECT_URL, getDripsFunding } from "../lib/drips";
 
 export function About() {
   const { t } = useTranslation();
   const admin = useAsync(getAdmin, "admin");
   const pendingAdmin = useAsync(getPendingAdmin, "pendingAdmin");
+  const dripsFunding = useAsync(getDripsFunding, "dripsFunding");
 
   return (
     <div className="page about-page">
@@ -48,6 +50,42 @@ export function About() {
                   : (pendingAdmin.data ?? t("about.none"))}
             </dd>
           </dl>
+        )}
+      </section>
+
+      <section className="about-section" aria-labelledby="funding-heading">
+        <h2 id="funding-heading">{t("about.funding")}</h2>
+        <p>{t("about.fundingIntro")}</p>
+        <p>
+          <a
+            href={
+              dripsFunding.status === "success"
+                ? dripsFunding.data.projectUrl
+                : DRIPS_PROJECT_URL
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="drips-project-link"
+          >
+            {t("about.fundingLink")}
+          </a>
+        </p>
+        <h3>{t("about.fundingSplitsHeading")}</h3>
+        {dripsFunding.status === "loading" && <p>{t("about.loadingFunding")}</p>}
+        {dripsFunding.status === "error" && (
+          <p data-testid="drips-splits-error">{t("about.failedFunding")}</p>
+        )}
+        {dripsFunding.status === "success" && dripsFunding.data.splits.length === 0 && (
+          <p data-testid="drips-splits-empty">{t("about.noFundingSplits")}</p>
+        )}
+        {dripsFunding.status === "success" && dripsFunding.data.splits.length > 0 && (
+          <ul data-testid="drips-splits-list">
+            {dripsFunding.data.splits.map((split) => (
+              <li key={`${split.kind}:${split.recipient}`}>
+                <span>{split.recipient}</span> — <strong>{split.percent}%</strong>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

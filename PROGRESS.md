@@ -2082,3 +2082,17 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Frontend — Show Drips funding on About page — #425
+
+- **What:** Added `frontend/src/lib/drips.ts` to query the Drips GraphQL API for
+  DepRadar's current funding splits, added a Drips funding section to
+  `frontend/src/pages/About.tsx` linking to the Drips project page and showing
+  current splits with graceful fallback states, and added i18n copy in
+  `frontend/src/i18n.ts`.
+- **Tests:** Added `frontend/src/pages/About.test.tsx` covering mocked Drips
+  splits, empty splits, and API error fallback; verified `npm run lint`,
+  `npm run typecheck`, `npm test`, and `npm run build` in `frontend/`.
+- **By:** foredstudio
+- **Closes:** #425
+- **Status:** In review.
