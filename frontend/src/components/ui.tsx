@@ -56,10 +56,23 @@ export function AddressLink({
 
   // Contract addresses (e.g. tokens) have no profile page, so they link straight to the explorer.
   if (isContract) {
-    return (
-      <a className="address" href={explorerHref} target="_blank" rel="noreferrer" title={address}>
+    const contractLink = (
+      <a
+        className="address"
+        href={explorerHref}
+        target="_blank"
+        rel="noreferrer"
+        title={`${address} — View on Stellar Expert`}
+      >
         {content}
       </a>
+    );
+    if (!copy) return contractLink;
+    return (
+      <span className="address-copy">
+        {contractLink}
+        <CopyButton value={address} label="Copy address" />
+      </span>
     );
   }
 

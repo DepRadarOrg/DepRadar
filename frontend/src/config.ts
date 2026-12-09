@@ -81,13 +81,23 @@ export const RPC_URL: string = ACTIVE_NETWORK.rpcUrl;
 export const NETWORK: string = ACTIVE_NETWORK.id;
 export const NETWORK_PASSPHRASE: string = ACTIVE_NETWORK.passphrase;
 
-const EXPLORER = `https://stellar.expert/explorer/${ACTIVE_NETWORK.explorerNetwork}`;
+export interface ExplorerUrls {
+  contract: (id: string) => string;
+  account: (id: string) => string;
+  tx: (hash: string) => string;
+}
 
-export const explorer = {
-  contract: (id: string) => `${EXPLORER}/contract/${id}`,
-  account: (id: string) => `${EXPLORER}/account/${id}`,
-  tx: (hash: string) => `${EXPLORER}/tx/${hash}`,
-};
+/** Build Stellar Expert URL helpers for a specific explorer network ("testnet" | "public"). */
+export function explorerFor(network: NetworkPreset["explorerNetwork"]): ExplorerUrls {
+  const base = `https://stellar.expert/explorer/${network}`;
+  return {
+    contract: (id: string) => `${base}/contract/${encodeURIComponent(id)}`,
+    account: (id: string) => `${base}/account/${encodeURIComponent(id)}`,
+    tx: (hash: string) => `${base}/tx/${encodeURIComponent(hash)}`,
+  };
+}
+
+export const explorer: ExplorerUrls = explorerFor(ACTIVE_NETWORK.explorerNetwork);
 
 /**
  * Native XLM's Stellar Asset Contract on the active network. Empty when a
