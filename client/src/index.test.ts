@@ -13,3 +13,17 @@ describe("bounty report proofs", () => {
     expect(() => proofHex(new Uint8Array(31))).toThrow("Invalid bounty proof digest");
   });
 });
+
+describe("npm CLI packaging", () => {
+  it("parses default and override CLI flags cleanly", () => {
+    const defaults = parseArgs([], {});
+    expect(defaults.bountyId).toBe(1);
+    expect(defaults.all).toBe(false);
+    expect(defaults.json).toBe(false);
+
+    const custom = parseArgs(["--all", "--json", "--bounty-id", "7"], {});
+    expect(custom.all).toBe(true);
+    expect(custom.json).toBe(true);
+    expect(custom.bountyId).toBe(7);
+  });
+});

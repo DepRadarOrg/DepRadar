@@ -2082,3 +2082,11 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Client — publish read-only client as an npm CLI (`@depradar/client`) — #423
+
+- **What:** Added a `#!/usr/bin/env node` shebang to `client/src/index.ts`, configured `@depradar/client` in `client/package.json` with a `bin` entry (`depradar-client` -> `dist/index.js`), `build` (`tsc`) and `prepack` scripts, and `files` whitelist so `npx @depradar/client` runs out of the box without cloning the repo.
+- **Tests:** Added CLI flag parsing unit tests in `client/src/index.test.ts`, verified `npm run typecheck`, `npm run build`, `npm test`, and `npm pack --dry-run` in `client/`.
+- **By:** foredstudio
+- **Closes:** #423
+- **Status:** In review.
