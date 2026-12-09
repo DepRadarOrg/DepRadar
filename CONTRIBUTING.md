@@ -70,6 +70,10 @@ This asserts that:
 If the harness reports a missing fixture or a schema error, fix the data file or
 add the missing fixture — no code changes are needed.
 
+## Adding a new lockfile parser
+
+See [docs/adding-a-lockfile-parser.md](docs/adding-a-lockfile-parser.md) for a step-by-step recipe covering the `Dependency` model, `src/lockfile/mod.rs` registration, fixtures, and tests.
+
 ## Pull request checklist
 
 - [ ] The change is scoped to a single issue.
