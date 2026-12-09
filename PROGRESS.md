@@ -10,6 +10,12 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Frontend — Warning banner when router contract is paused — #401
+
+- **What:** `Layout` queries `isPaused()` from `frontend/src/lib/contract.ts` on mount and renders an accessible `role="alert"` warning banner (`.paused-banner`) below the topbar when the router contract is paused, using the new `paused.banner` i18n key.
+- **By:** foredstudio
+- **Closes:** #401
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
