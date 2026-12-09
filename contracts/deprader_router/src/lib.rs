@@ -49,6 +49,9 @@ pub const MAX_ECOSYSTEM_LEN: u32 = 32;
 /// Maximum share of a released bounty that may be routed to the project's
 /// Drips list, in basis points (20%).
 pub const MAX_DRIPS_SHARE_BPS: u32 = 2_000;
+/// Maximum optional platform fee routed to the treasury on release, in basis
+/// points (5%).
+pub const MAX_PLATFORM_FEE_BPS: u32 = 500;
 /// Basis points denominator (100%).
 pub const BPS_DENOMINATOR: u32 = 10_000;
 
@@ -141,6 +144,10 @@ enum DataKey {
     PoolAddress,
     /// Pool balance per token, tracked so bounties can be opened from it.
     PoolBalance(Address),
+    /// Optional platform fee in basis points (0..=500, default 0).
+    PlatformFeeBps,
+    /// Treasury address receiving the optional platform fee on release.
+    Treasury,
 }
 
 #[contracterror]
@@ -169,6 +176,7 @@ pub enum Error {
     InvalidDripsShare = 25,
     PoolNotConfigured = 26,
     InsufficientPoolBalance = 27,
+    InvalidFeeBps = 28,
 }
 
 #[contract]
@@ -339,6 +347,36 @@ impl DepRaderRouter {
             .persistent()
             .get(&DataKey::MinAmount(token))
             .unwrap_or(0)
+    }
+
+    // --------------------------------------------------------- platform fee
+
+    /// Admin-only: configures the optional platform fee in basis points
+    /// (`0..=500`, default `0`) and the treasury address that receives it on
+    /// bounty release.
+    pub fn set_platform_fee(env: Env, fee_bps: u32, treasury: Address) -> Result<(), Error> {
+        let admin = require_admin(&env)?;
+        if fee_bps > MAX_PLATFORM_FEE_BPS {
+            return Err(Error::InvalidFeeBps);
+        }
+        set_persistent(&env, &DataKey::PlatformFeeBps, &fee_bps);
+        set_persistent(&env, &DataKey::Treasury, &treasury);
+        env.events()
+            .publish((symbol_short!("fee_set"),), (fee_bps, treasury, admin));
+        Ok(())
+    }
+
+    /// Returns the configured platform fee in basis points (0 if unset).
+    pub fn get_platform_fee_bps(env: Env) -> u32 {
+        env.storage()
+            .persistent()
+            .get(&DataKey::PlatformFeeBps)
+            .unwrap_or(0)
+    }
+
+    /// Returns the configured platform fee treasury address, if any.
+    pub fn get_treasury(env: Env) -> Option<Address> {
+        env.storage().persistent().get(&DataKey::Treasury)
     }
 
     // ----------------------------------------------------------- drips pool
@@ -969,8 +1007,15 @@ impl DepRaderRouter {
         bounty.pending_claims -= 1;
         set_persistent(&env, &DataKey::Bounty(bounty_id), &bounty);
 
+        let fee_bps = Self::get_platform_fee_bps(env.clone());
+        let treasury = Self::get_treasury(env.clone());
+        let platform_fee = if fee_bps > 0 && treasury.is_some() {
+            platform_fee_amount(bounty.amount, fee_bps)
+        } else {
+            0
+        };
         let drips_share = drips_share_amount(bounty.amount, bounty.drips_share_bps);
-        let claimant_payout = bounty.amount - drips_share;
+        let claimant_payout = bounty.amount - drips_share - platform_fee;
 
         let token_client = token::Client::new(&env, &bounty.token);
         token_client.transfer(
@@ -981,6 +1026,19 @@ impl DepRaderRouter {
         if drips_share > 0 {
             if let Some(destination) = bounty.drips_destination.clone() {
                 token_client.transfer(&env.current_contract_address(), &destination, &drips_share);
+            }
+        }
+        if platform_fee > 0 {
+            if let Some(treasury_addr) = treasury {
+                token_client.transfer(
+                    &env.current_contract_address(),
+                    &treasury_addr,
+                    &platform_fee,
+                );
+                env.events().publish(
+                    (symbol_short!("fee_paid"), bounty_id),
+                    (treasury_addr, platform_fee),
+                );
             }
         }
 
@@ -1042,19 +1100,28 @@ impl DepRaderRouter {
 
         // Calculate and distribute payouts
         let token_client = token::Client::new(&env, &bounty.token);
+        let fee_bps = Self::get_platform_fee_bps(env.clone());
+        let treasury = Self::get_treasury(env.clone());
+        let platform_fee = if fee_bps > 0 && treasury.is_some() {
+            platform_fee_amount(bounty.amount, fee_bps)
+        } else {
+            0
+        };
+        let distributable = bounty.amount - platform_fee;
+
         let mut total_base: i128 = 0;
         for i in 0..shares.len() {
             let (_, bps) = shares.get(i).unwrap();
-            total_base += (bounty.amount * (bps as i128)) / 10_000;
+            total_base += (distributable * (bps as i128)) / 10_000;
         }
-        let rounding_remainder = bounty.amount - total_base;
+        let rounding_remainder = distributable - total_base;
 
         for i in 0..shares.len() {
             let (claim_id, bps) = shares.get(i).unwrap();
             let mut claim: Claim =
                 get_persistent(&env, &DataKey::Claim(bounty_id, claim_id)).unwrap();
 
-            let mut payout = (bounty.amount * (bps as i128)) / 10_000;
+            let mut payout = (distributable * (bps as i128)) / 10_000;
             if i == 0 {
                 // The first share receives the rounding remainder only.
                 payout += rounding_remainder;
@@ -1069,6 +1136,20 @@ impl DepRaderRouter {
                 (symbol_short!("released"), bounty_id),
                 (claim_id, claim.claimant.clone(), payout, admin.clone()),
             );
+        }
+
+        if platform_fee > 0 {
+            if let Some(treasury_addr) = treasury {
+                token_client.transfer(
+                    &env.current_contract_address(),
+                    &treasury_addr,
+                    &platform_fee,
+                );
+                env.events().publish(
+                    (symbol_short!("fee_paid"), bounty_id),
+                    (treasury_addr, platform_fee),
+                );
+            }
         }
 
         bounty.status = BountyStatus::Released;
@@ -1152,6 +1233,11 @@ fn check_drips_share(share_bps: u32, destination: &Option<Address>) -> Result<()
 /// Computes the Drips share of `amount` for `share_bps` basis points.
 fn drips_share_amount(amount: i128, share_bps: u32) -> i128 {
     (amount * (share_bps as i128)) / (BPS_DENOMINATOR as i128)
+}
+
+/// Computes the platform fee of `amount` for `fee_bps` basis points (floored).
+fn platform_fee_amount(amount: i128, fee_bps: u32) -> i128 {
+    (amount * (fee_bps as i128)) / (BPS_DENOMINATOR as i128)
 }
 
 fn check_ref(r: &String) -> Result<(), Error> {
