@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in the contract, scanner, or client behaves incorrectly
+about: Something in the contract, scanner, frontend, or client behaves incorrectly
 title: "[bug] "
 labels: bug
 ---
@@ -11,17 +11,31 @@ labels: bug
 
 ## Expected behavior
 
-## Steps to reproduce
+## Minimal reproduction
+
+Provide the exact command, lockfile/input snippet, or UI steps needed to reproduce the issue:
 
 1.
 2.
+
+```bash
+# Command or minimal input that triggers the bug
+```
+
+## Actual output / logs
+
+```text
+# Paste error message, stack trace, or unexpected output here
+```
 
 ## Component
 
 - [ ] `contracts/deprader_router` (Soroban contract)
 - [ ] Typosquat scanner (`src/typosquat/`)
 - [ ] CVE matching (`src/cve/`)
+- [ ] Behavioral / lockfile scanner (`src/behavioral/`, `src/lockfile/`)
 - [ ] Testnet read client (`client/`)
+- [ ] Web frontend (`frontend/`)
 - [ ] CI / tooling
 
 ## Environment
@@ -29,5 +43,6 @@ labels: bug
 - Commit:
 - OS:
 - `rustc --version` / `node --version`:
+- Browser / wallet extension (if frontend):
 
 > **Security issue?** Don't file it here — see [SECURITY.md](../../SECURITY.md).
