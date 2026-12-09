@@ -10,6 +10,13 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### CI — Nightly fuzzing run — #434
+
+- **What:** Added `.github/workflows/fuzz.yml` scheduled nightly (`0 4 * * *` UTC) and manually triggerable via `workflow_dispatch` to run each target in `fuzz/fuzz_targets/` (`normalize_homoglyphs`, `score_package`) for 5 minutes (`-max_total_time=300`) and upload crash artifacts on failure.
+- **Verified:** Validated `.github/workflows/fuzz.yml` YAML structure and verified matrix targets match `fuzz/fuzz_targets/*.rs` 1-to-1.
+- **By:** foredstudio
+- **Closes:** #434
+
 ### Devex — Replace `unwrap()` / `expect()` in `src/lockfile` non-test code — #444
 
 - **What:** Audited all non-test code across `src/lockfile/` (`mod.rs`, `cargo.rs`, `npm.rs`, `pnpm.rs`, `pypi.rs`, `yarn.rs`). Confirmed zero `unwrap()` or `expect()` calls exist outside `#[cfg(test)]`, with all parsers properly returning `Result<_, ParseError>` and `Result<_, LockfileError>`. Documented the unreachable match arm invariant in `src/lockfile/mod.rs` for early-returned lockfile kinds.
