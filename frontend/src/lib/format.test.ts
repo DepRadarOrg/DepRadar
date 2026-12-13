@@ -10,6 +10,7 @@ import {
   relativeTime,
   REVIEW_WINDOW_SECS,
   shortAddress,
+  splitIssueRef,
   timeLeft,
   tokenSymbol,
   type IssueRef,
@@ -57,6 +58,26 @@ describe("relativeTime", () => {
   });
   it("describes past times", () => {
     expect(relativeTime(now - 2 * 3_600, now)).toBe("2 hours ago");
+  });
+});
+
+describe("splitIssueRef", () => {
+  it("splits the ecosystem prefix from the description", () => {
+    expect(splitIssueRef("npm:expresss typosquat of express")).toEqual({
+      ecosystem: "npm",
+      text: "expresss typosquat of express",
+    });
+  });
+
+  it("keeps a URL ref whole instead of reading its scheme as an ecosystem", () => {
+    expect(splitIssueRef("https://github.com/DepRadarOrg/DepRadar")).toEqual({
+      ecosystem: null,
+      text: "https://github.com/DepRadarOrg/DepRadar",
+    });
+  });
+
+  it("keeps a free-form ref whole", () => {
+    expect(splitIssueRef("owner/repo#12")).toEqual({ ecosystem: null, text: "owner/repo#12" });
   });
 });
 

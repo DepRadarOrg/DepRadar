@@ -9,7 +9,7 @@ import { listBountiesPage, type BountyPage } from "../lib/contract";
 import { formatAmount } from "../lib/format";
 import { boardStats } from "../lib/insights";
 import { filterByIssueRef } from "../lib/bountySearch";
-import { ecosystemOf, ecosystemsOf, filterByEcosystem } from "../lib/ecoFilter";
+import { ecosystemsOf, filterByEcosystem, parseEcosystemParam } from "../lib/ecoFilter";
 import { DEFAULT_SORT, isSortKey, SORT_KEYS, sortBounties, type SortKey } from "../lib/bountySort";
 import type { Bounty, BountyStatus } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
@@ -32,8 +32,7 @@ export function BountyList() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const filter = FILTERS.find((f) => f.key === params.get("status")) ?? FILTERS[0];
-  const ecoParam = params.get("eco")?.trim().toLowerCase() ?? "";
-  const eco = ecoParam === "" ? undefined : ecoParam;
+  const eco = parseEcosystemParam(params.get("eco"));
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
 
@@ -116,32 +115,32 @@ export function BountyList() {
             })}
           </div>
           {ecosystems.length > 0 && (
-          <div className="chips" role="tablist" aria-label={t("board.ecoAria")}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={eco === undefined}
-              className={`chip ${eco === undefined ? "chip-on" : ""}`}
-              onClick={() => setParam("eco", null)}
-            >
-              {t("filters.allEcosystems")}
-            </button>
-            {ecosystems.map((key) => (
+            <div className="chips" role="tablist" aria-label={t("board.ecoAria")}>
               <button
-                key={key}
                 type="button"
                 role="tab"
-                aria-selected={eco === key}
-                className={`chip ${eco === key ? "chip-on" : ""}`}
-                onClick={() => setParam("eco", key)}
+                aria-selected={eco === undefined}
+                className={`chip ${eco === undefined ? "chip-on" : ""}`}
+                onClick={() => setParam("eco", null)}
               >
-                {key}
-                {state.status === "success" && (
-                  <span className="chip-count">{byStatus.filter((b) => ecosystemOf(b) === key).length}</span>
-                )}
+                {t("filters.allEcosystems")}
               </button>
-            ))}
-          </div>
+              {ecosystems.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={eco === key}
+                  className={`chip ${eco === key ? "chip-on" : ""}`}
+                  onClick={() => setParam("eco", key)}
+                >
+                  {key}
+                  {state.status === "success" && (
+                    <span className="chip-count">{filterByEcosystem(byStatus, key).length}</span>
+                  )}
+                </button>
+              ))}
+            </div>
           )}
           <select
             className="sort-select"

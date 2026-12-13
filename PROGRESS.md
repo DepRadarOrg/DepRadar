@@ -2093,13 +2093,14 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
   the choice to `?eco=` next to `?status=` and `?sort=`, and shows
   "No <ecosystem> bounties found" message when the pick matches nothing.
   `ecosystemsOf` builds the chip list from the bounties actually loaded, so no
-  registry list is hardcoded; `https://` refs are ignored rather than read as an
-  `https` ecosystem.
-- **Tests:** `ecoFilter.test.ts` (8 cases: pass-through identity, per-ecosystem
-  selection, case-insensitive match, `https://` refs never match, empty list,
-  empty result, input not mutated, dedupe and sort for the chips) plus four
-  `BountyList` page tests, among them `?eco=npm` leaving the npm chip
-  `aria-selected`. Full suite 97/97, `oxlint` clean.
+  registry list is hardcoded. `splitIssueRef` declines to read a URL scheme as a
+  prefix, so `https://` refs never become an `https` chip.
+- **Tests:** `ecoFilter.test.ts` (14 cases: pass-through identity, one case per
+  ecosystem, case-insensitive match, empty board and no-match, a URL scheme never
+  matches, input neither removed nor reordered, `parseEcosystemParam` for blank
+  and padded values, dedupe and sort for the chips), three `splitIssueRef` cases
+  in `format.test.ts`, plus four `BountyList` page tests, among them `?eco=npm`
+  leaving the npm chip `aria-selected`. Full suite 106/106, `oxlint` clean.
 - **By:** Yan-dsh
 - **Closes:** #398
 - **Status:** In review.

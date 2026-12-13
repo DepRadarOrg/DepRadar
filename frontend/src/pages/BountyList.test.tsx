@@ -53,10 +53,9 @@ describe("BountyList ecosystem filter", () => {
     await screen.findAllByText(/requests/);
 
     expect(screen.queryByText(/express/)).toBeNull();
-    expect(screen.getByRole("tab", { name: /^pypi/ })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("writes the clicked ecosystem into the URL", async () => {
+  it("narrows the board to the clicked ecosystem", async () => {
     renderList();
     await screen.findAllByText(/express/);
 

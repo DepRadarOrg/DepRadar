@@ -53,8 +53,15 @@ export function relativeTime(unixSeconds: number, now = Date.now() / 1000): stri
   return rtf.format(Math.round(diff), "second");
 }
 
+/**
+ * `https://github.com/…` is a link, not an ecosystem: the `https` before the colon
+ * is a scheme. Without this guard the prefix regex below would read it as one.
+ */
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+
 /** Splits `npm:expresss typosquat of express` into ecosystem and description. */
 export function splitIssueRef(ref: string): { ecosystem: string | null; text: string } {
+  if (URL_SCHEME.test(ref)) return { ecosystem: null, text: ref };
   const m = /^([a-z0-9.-]{2,12}):\s*(.+)$/i.exec(ref);
   return m ? { ecosystem: m[1].toLowerCase(), text: m[2] } : { ecosystem: null, text: ref };
 }
