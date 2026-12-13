@@ -2082,3 +2082,17 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Bounties as CSV 鈥?`client --csv` 鈥?#419
+
+- **What:** `--csv` prints a header plus one row per bounty from the read-only
+  client, so the data drops straight into a spreadsheet. Quoting follows
+  RFC 4180 (comma, quote, CR, LF), inner quotes are doubled, and a missing
+  bounty becomes empty cells instead of the string `undefined`.
+- **Tests:** `client/src/csv.test.ts` 鈥?five cases covering the flag default,
+  unquoted plain text, the three quoting cases, the header plus row count on a
+  mixed fixture, and the missing-bounty row. `npm run typecheck` and `npm test`
+  both pass in `client/` (7/7).
+- **By:** Yan-dsh
+- **Closes:** #419
+- **Status:** In review.

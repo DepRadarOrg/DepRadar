@@ -24,7 +24,7 @@ import { rpc } from "@stellar/stellar-sdk";
 export const DEFAULT_CONTRACT_ID = "CCPRQANY467KKE4ROKCNW6TH3LY3EPVFRXIXJ5V4VCYHLJKWZPOZYQJQ";
 export const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
 
-const BOOLEAN_FLAGS = new Set(["all", "json", "proof"]);
+const BOOLEAN_FLAGS = new Set(["all", "json", "proof", "csv"]);
 
 export interface ParsedArgs {
   bountyId: number;
@@ -33,6 +33,7 @@ export interface ParsedArgs {
   all: boolean;
   json: boolean;
   proof: boolean;
+  csv: boolean;
 }
 
 export type Env = Record<string, string | undefined>;
@@ -62,7 +63,8 @@ export function parseArgs(argv: string[], env: Env = process.env): ParsedArgs {
   const contractId = flags.get("contract") ?? env.DEPRADAR_CONTRACT_ID ?? DEFAULT_CONTRACT_ID;
   const rpcUrl = flags.get("rpc") ?? env.DEPRADAR_RPC_URL ?? DEFAULT_RPC_URL;
 
-  return { bountyId, contractId, rpcUrl, all: booleans.has("all"), json: booleans.has("json"), proof: booleans.has("proof") };
+  return { bountyId, contractId, rpcUrl, all: booleans.has("all"), json: booleans.has("json"), proof: booleans.has("proof"),
+    csv: booleans.has("csv") };
 }
 
 export function bigIntReplacer(_key: string, value: unknown) {
@@ -139,6 +141,57 @@ export function proofHex(value: unknown): string | null {
   return Buffer.from(value).toString("hex");
 }
 
+
+/**
+ * RFC 4180 quoting: wrap in quotes only when the value contains a comma, quote,
+ * CR or LF, and double any inner quotes. Unquoted output stays readable in a
+ * plain editor, which is the point of a CSV export.
+ */
+export function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const text = typeof value === "string" ? value : String(value);
+  if (!/[",\r\n]/.test(text)) return text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+export function csvRow(values: unknown[]): string {
+  return values.map(csvCell).join(",");
+}
+
+export const CSV_COLUMNS = [
+  "bounty_id",
+  "status",
+  "amount",
+  "token",
+  "creator",
+  "issue_ref",
+  "deadline",
+  "claims",
+  "proof_ref",
+] as const;
+
+/** One row per bounty. Unknown fields become empty cells rather than "undefined". */
+export function csvDocument(results: BountyResult[]): string {
+  const lines = [csvRow([...CSV_COLUMNS])];
+  for (const result of results) {
+    const bounty = (result.bounty ?? {}) as Record<string, unknown>;
+    lines.push(
+      csvRow([
+        result.bounty_id,
+        bounty.status,
+        bounty.amount,
+        bounty.token,
+        bounty.creator,
+        bounty.issue_ref,
+        bounty.deadline,
+        Array.isArray(result.claims) ? result.claims.length : 0,
+        result.proof_ref ?? "",
+      ]),
+    );
+  }
+  return lines.join("\n");
+}
+
 function printBounty(result: BountyResult) {
   const { bounty_id: bountyId, bounty: rawBounty, claims: rawClaims } = result;
   console.log(`get_bounty(${bountyId}) =>`);
@@ -162,7 +215,7 @@ function printBounty(result: BountyResult) {
 }
 
 async function main() {
-  const { bountyId, contractId, rpcUrl, all, json, proof } = parseArgs(process.argv.slice(2));
+  const { bountyId, contractId, rpcUrl, all, json, proof, csv } = parseArgs(process.argv.slice(2));
   const server = new rpc.Server(rpcUrl);
 
   const health = await server.getHealth();
@@ -181,6 +234,13 @@ async function main() {
   const results: BountyResult[] = [];
   for (const id of bountyIds) {
     results.push(await fetchBounty(server, contractId, id, proof));
+  }
+
+  // --csv wins over --json: a caller asking for a spreadsheet should get one
+  // even if both flags were passed by a wrapper script.
+  if (csv) {
+    console.log(csvDocument(results));
+    return;
   }
 
   if (json) {
