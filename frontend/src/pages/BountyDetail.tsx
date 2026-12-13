@@ -95,7 +95,10 @@ function Detail({
             {ecosystem && <span className="eco">{ecosystem}</span>}
             <StatusBadge status={bounty.status} />
           </div>
-          <h1>{text}</h1>
+          <h1>
+            {text}
+            <CopyLinkButton />
+          </h1>
           <p className="muted">
             {t("bounty.fundedBy", { address: "", date: "" })}
             <AddressLink address={bounty.creator} avatar copy /> {formatDate(bounty.createdAt)}
@@ -245,5 +248,35 @@ function DetailSkeleton() {
         <Skeleton className="sk-block sk-tall" />
       </div>
     </div>
+  );
+}
+
+/**
+ * Copies the page URL. Sharing a bounty used to mean selecting the address bar.
+ * Falls back to an explicit "Copy failed" label when the clipboard is missing or
+ * rejects (jsdom, insecure context, browser permission denied), rather than
+ * pretending the copy worked.
+ */
+export function CopyLinkButton({ label = "Copy link" }: { label?: string }) {
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function copy() {
+    try {
+      if (!navigator.clipboard) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setFailed(false);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setFailed(true);
+      setTimeout(() => setFailed(false), 2500);
+    }
+  }
+
+  return (
+    <button type="button" className="copy" aria-label={label} onClick={copy}>
+      {failed ? "Copy failed" : copied ? "Copied" : "Copy link"}
+    </button>
   );
 }
