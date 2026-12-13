@@ -2082,3 +2082,18 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Status filter extracted and tested 鈥?#397
+
+- **What:** the status chips and the `?status=` URL parameter already existed, but
+  the filtering itself was an inline `.filter` inside the page, so the
+  acceptance criterion (a unit test for the filter function) could not be met.
+  `filterByStatus` now lives in `frontend/src/lib/bountyFilter.ts`: undefined
+  status returns the same array (the All chip), and the page calls it.
+- **Tests:** `bountyFilter.test.ts` (4 cases: pass-through identity, per-status
+  selection, empty result, input not mutated) plus a page test asserting a URL
+  of `?status=open` leaves the Open chip `aria-selected`. Full suite 90/90,
+  `oxlint` clean.
+- **By:** Yan-dsh
+- **Closes:** #397
+- **Status:** In review.

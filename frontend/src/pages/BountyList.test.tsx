@@ -68,3 +68,17 @@ describe("BountyList search", () => {
     expect(screen.queryByText("No matches")).toBeNull();
   });
 });
+
+describe("BountyList status filter", () => {
+  it("preselects the chip named in the URL, so a reload keeps the choice", async () => {
+    render(
+      <MemoryRouter initialEntries={["/?status=open"]}>
+        <BountyList />
+      </MemoryRouter>,
+    );
+    await screen.findAllByText(/express/);
+
+    const openChip = screen.getByRole("tab", { name: /^Open/ });
+    expect(openChip).toHaveAttribute("aria-selected", "true");
+  });
+});

@@ -8,6 +8,7 @@ import { Empty, ErrorState, Skeleton } from "../components/ui";
 import { listBountiesPage, type BountyPage } from "../lib/contract";
 import { formatAmount } from "../lib/format";
 import { boardStats } from "../lib/insights";
+import { filterByStatus } from "../lib/bountyFilter";
 import { filterByIssueRef } from "../lib/bountySearch";
 import { DEFAULT_SORT, isSortKey, SORT_KEYS, sortBounties, type SortKey } from "../lib/bountySort";
 import type { Bounty, BountyStatus } from "../lib/types";
@@ -37,7 +38,7 @@ export function BountyList() {
   const firstPage = state.status === "success" ? state.data : null;
   const bounties = firstPage ? [...firstPage.bounties, ...more.flatMap((p) => p.bounties)] : [];
   const nextBeforeId = more.length > 0 ? more[more.length - 1].nextBeforeId : (firstPage?.nextBeforeId ?? null);
-  const byStatus = filter.status ? bounties.filter((b) => b.status === filter.status) : bounties;
+  const byStatus = filterByStatus(bounties, filter.status);
   const sortParam = params.get("sort");
   const sortKey: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT;
   const shown = sortBounties(filterByIssueRef(byStatus, query), sortKey);
