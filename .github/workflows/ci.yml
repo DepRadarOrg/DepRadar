@@ -103,20 +103,28 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y age
       - run: bash tests/nightly_repo_sweep.sh
 
+  # The dashboard (frontend/) is the only npm package here with `lint`,
+  # `typecheck`, `test` and `build` scripts, and the only one whose lockfile
+  # this job can cache from: `cache: npm` looks for package-lock.json at the
+  # workspace root, not at the job's working-directory, so the path is explicit.
+  # Node 22 because vitest 5 declares ^22.12.0.
   client:
     name: client (typecheck, test)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: client
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build
 
   nightly-ecosystem-sweep:
