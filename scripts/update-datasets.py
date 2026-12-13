@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """Regenerate the popular-package datasets in data/popular-packages/.
 
-Fetches the current most-downloaded packages for npm, PyPI, crates.io,
-RubyGems, Maven Central, Go modules and Packagist from public download-stat
-sources and rewrites each `<registry>-top1000.json` as a de-duplicated JSON
-array of lowercase names, most-downloaded first (the typo-squat scanner uses
-that order as a popularity rank). A file is only rewritten when its content
-changes, so running this twice in a row leaves no diff.
+Each `<registry>-top<N>.json` file is rewritten as a JSON object with two
+fields, `generated_at` (the UTC date the snapshot was taken) and
+`packages` (a de-duplicated array of lowercase names, most-popular first).
+That is the shape `src/typosquat/dataset.rs` loads and validates, and the
+typosquat scanner uses the array position as a popularity rank. A file is only
+rewritten when its content changes, except for the date, which is refreshed
+whenever the list is re-verified on a later day.
+
+Five registries publish a downloadable popularity ranking and are fetched in
+full: npm, PyPI, crates.io, RubyGems and Packagist. Maven Central and the Go
+module proxy publish no download or import ranking at all, so those two lists
+are curated: every run re-checks each name against the live registry, drops
+the ones that no longer resolve and keeps the curated order.
 
 Usage:
     python3 scripts/update-datasets.py            # all registries
@@ -21,24 +28,30 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TOP_N = 1000
 # npm gets a larger reference set so squats of mid-popularity packages are caught.
 NPM_TOP_N = 5000
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "popular-packages"
-METADATA_PATH = DATA_DIR / "generated-at.json"
 USER_AGENT = "DepRadar dataset updater (https://github.com/DepRadarOrg/DepRadar)"
 
-NPM_SOURCE = "https://raw.githubusercontent.com/wooorm/npm-high-impact/main/lib/top-download.js"
+# npm has no official "top packages" endpoint; npm-high-impact publishes the
+# ranking as a JS array in its lib/top-download.js. raw.githubusercontent.com
+# is not reachable from every network, so the same file is read from jsDelivr,
+# which mirrors the published npm package.
+NPM_SOURCE = "https://cdn.jsdelivr.net/npm/npm-high-impact@latest/lib/top-download.js"
 PYPI_SOURCE = "https://hugovk.dev/top-pypi-packages/top-pypi-packages.min.json"
 CRATES_SOURCE = "https://crates.io/api/v1/crates?sort=recent-downloads&per_page=100&page={page}"
 RUBYGEMS_SOURCE = "https://bestgems.org/total?page={page}"
-MAVEN_SOURCE = "https://api.deps.dev/v3alpha/query?system=MAVEN&pageSize=100&pageToken={token}"
-GO_SOURCE = "https://proxy.golang.org/index?since={since}"
-PACKAGIST_SOURCE = "https://packagist.org/explore/popular.json?page={page}"
+PACKAGIST_SOURCE = "https://packagist.org/explore/popular.json?per_page=100&page={page}"
+# Verification lookups for the two curated lists.
+MAVEN_LOOKUP = "https://repo1.maven.org/maven2/{path}/"
+GO_LOOKUP = "https://goproxy.cn/{module}/@v/list"
 
 # Name rules, matching the dataset validation test in src/typosquat/dataset.rs.
 NPM_PART = r"[a-z0-9~-][a-z0-9._~-]*"
@@ -51,19 +64,14 @@ GO_NAME = re.compile(r"[a-z0-9][a-z0-9._~-]*(/[a-z0-9][a-z0-9._~-]*)*")
 PACKAGIST_NAME = re.compile(r"[a-z0-9]([a-z0-9._-]*[a-z0-9])?/[a-z0-9]([a-z0-9._-]*[a-z0-9])?")
 
 
-def fetch(url):
+def fetch(url, timeout=60):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read().decode("utf-8")
 
 
 def npm_ranked():
-    """npm names, most-downloaded first.
-
-    npm has no official "top packages" endpoint. npm-high-impact ranks every
-    package with over a million weekly downloads by its npm download count
-    and publishes the result as a JS array of string literals.
-    """
+    """npm names, most-downloaded first."""
     return re.findall(r"^\s*'([^']+)',?$", fetch(NPM_SOURCE), flags=re.M)
 
 
@@ -111,63 +119,12 @@ def rubygems_ranked():
     return names
 
 
-def maven_ranked():
-    """Maven Central `group:artifact` names, most-dependent first.
-
-    deps.dev's query endpoint ranks Maven packages by their dependent count
-    (how many other packages depend on them) and serves 100 per page with an
-    opaque page token. Pages are fetched one per second to stay polite.
-    """
-    names = []
-    token = ""
-    while True:
-        if token:
-            time.sleep(1)
-        payload = json.loads(fetch(MAVEN_SOURCE.format(token=urllib.parse.quote(token))))
-        results = payload.get("results", [])
-        for result in results:
-            version = result.get("version", {})
-            names.append(f"{version.get('versionKey', {}).get('name', '')}")
-        token = payload.get("nextPageToken", "")
-        if len(set(names)) >= TOP_N or not token or not results:
-            break
-    return names
-
-
-def go_ranked():
-    """Go module paths, most-imported first.
-
-    deps.dev and pkg.go.dev do not expose a ranked import-count list, so this
-    reads the Go module proxy index, which lists module paths in the order
-    they were first published. That is a rough proxy for popularity; the
-    index is fetched in ascending `since` windows of 2000 entries each.
-    """
-    names = []
-    since = ""
-    for _ in range(TOP_N // 2000 + 6):
-        url = GO_SOURCE.format(since=since) if since else GO_SOURCE.format(since="")
-        lines = fetch(url).splitlines()
-        if not lines:
-            break
-        for line in lines:
-            try:
-                entry = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            path = entry.get("Path")
-            if path:
-                names.append(path)
-        since = lines[-1]
-        if len(set(names)) >= TOP_N:
-            break
-    return names
-
-
 def packagist_ranked():
     """Packagist names (vendor/package), most-downloaded first.
 
     packagist.org's explore/popular endpoint serves the popular packages in
-    pages of 100, ordered by download count.
+    pages of 100 with per_page=100 (15 without it), ordered by download
+    count. Pages are fetched one per second.
     """
     names = []
     for page in range(1, TOP_N // 100 + 3):
@@ -180,26 +137,63 @@ def packagist_ranked():
     return names
 
 
+def maven_exists(coordinate):
+    """Whether Maven Central still serves this groupId:artifactId.
+
+    The repository's own directory listing is the check: it answers 200
+    for a published artifact and 404 for one that was never published or
+    has been withdrawn.
+    """
+    group, _, artifact = coordinate.partition(":")
+    path = urllib.parse.quote(group.replace(".", "/") + "/" + artifact, safe="/")
+    fetch(MAVEN_LOOKUP.format(path=path), timeout=20)
+    return True
+
+
+def go_module_exists(module):
+    """Whether the module proxy still serves this module path.
+
+    The proxy answers 404 for a path it has never seen and 200 for a known
+    module, even one that has no tagged release yet (its version list is
+    then empty), so a successful read is the check.
+    """
+    fetch(GO_LOOKUP.format(module=module), timeout=20)
+    return True
+
+
 def pypi_identity(name):
     return re.sub(r"[-_.]+", "-", name)
 
 
+# Each registry: how to fetch or verify its list, which names are valid on it,
+# and what the registry treats as the same package.
 REGISTRIES = {
-    "npm": (npm_ranked, lambda name: NPM_NAME.fullmatch(name) and len(name) <= 214, str),
-    "pypi": (pypi_ranked, PYPI_NAME.fullmatch, pypi_identity),
-    "crates": (crates_ranked, lambda name: CRATES_NAME.fullmatch(name) and len(name) <= 64, str),
-    "rubygems": (rubygems_ranked, RUBYGEMS_NAME.fullmatch, str),
-    "maven": (maven_ranked, MAVEN_NAME.fullmatch, str),
-    "go": (go_ranked, lambda name: GO_NAME.fullmatch(name) and len(name) <= 255, str),
-    "packagist": (
-        packagist_ranked,
-        lambda name: PACKAGIST_NAME.fullmatch(name) and len(name) <= 214,
-        str,
-    ),
+    "npm": {
+        "fetch": npm_ranked,
+        "limit": NPM_TOP_N,
+        "valid": lambda name: NPM_NAME.fullmatch(name) and len(name) <= 214,
+        "identity": str,
+    },
+    "pypi": {"fetch": pypi_ranked, "valid": PYPI_NAME.fullmatch, "identity": pypi_identity},
+    "crates": {
+        "fetch": crates_ranked,
+        "valid": lambda name: CRATES_NAME.fullmatch(name) and len(name) <= 64,
+        "identity": str,
+    },
+    "rubygems": {"fetch": rubygems_ranked, "valid": RUBYGEMS_NAME.fullmatch, "identity": str},
+    "packagist": {
+        "fetch": packagist_ranked,
+        "valid": lambda name: PACKAGIST_NAME.fullmatch(name) and len(name) <= 214,
+        "identity": str,
+    },
+    # No public ranking exists for these two: keep the curated order.
+    "maven": {"verify": maven_exists, "valid": MAVEN_NAME.fullmatch, "identity": str},
+    "go": {
+        "verify": go_module_exists,
+        "valid": lambda name: GO_NAME.fullmatch(name) and len(name) <= 255,
+        "identity": str,
+    },
 }
-
-# Per-registry reference-set size; registries not listed use TOP_N.
-REGISTRY_TOP_N = {"npm": NPM_TOP_N}
 
 
 def top_names(ranked, is_valid, identity, limit):
@@ -221,40 +215,87 @@ def top_names(ranked, is_valid, identity, limit):
     return list(chosen.values())
 
 
-def read_metadata():
-    """The registry -> generated_at mapping, or {} when absent."""
-    if not METADATA_PATH.exists():
-        return {}
-    return json.loads(METADATA_PATH.read_text(encoding="utf-8"))
+def read_names(path):
+    """The names already in a dataset file, in file order.
+
+    Accepts the documented object form, a legacy bare array, and a truncated
+    file (recovered by scanning the quoted strings after the packages key).
+    """
+    text = path.read_text(encoding="utf-8")
+    try:
+        document = json.loads(text)
+    except json.JSONDecodeError:
+        marker = text.find('"packages"')
+        body = text[marker:] if marker >= 0 else text
+        return [
+            match.group(1)
+            for match in re.finditer(r'"([^"\\]*)"', body)
+            if match.group(1) not in ("packages", "generated_at")
+        ]
+    if isinstance(document, dict):
+        return [str(name) for name in document.get("packages", [])]
+    return [str(name) for name in document]
 
 
-def write_metadata(metadata):
-    """Rewrite generated-at.json, sorted by registry, only when it changes."""
-    content = json.dumps(dict(sorted(metadata.items())), indent=2) + "\n"
-    old = METADATA_PATH.read_text(encoding="utf-8") if METADATA_PATH.exists() else ""
-    if content == old:
-        return
-    METADATA_PATH.write_text(content, encoding="utf-8")
+def verified_names(path, verify, is_valid, identity, limit):
+    """The curated names in `path`, cleaned and re-checked against the registry."""
+    kept = []
+    seen = set()
+    skipped = 0
+    for raw in read_names(path):
+        name = raw.strip().lower()
+        if not is_valid(name) or identity(name) in seen:
+            skipped += 1
+            continue
+        seen.add(identity(name))
+        kept.append(name)
+    if not kept:
+        sys.exit(f"{path.name} holds no valid names to verify")
+
+    def alive(name):
+        for attempt in range(3):
+            try:
+                return verify(name)
+            except urllib.error.HTTPError as err:
+                if err.code == 404:
+                    return False
+                time.sleep(1 + attempt)
+            except Exception:
+                time.sleep(1 + attempt)
+        sys.exit(f"could not verify {name!r} after 3 attempts")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(alive, kept))
+    names = [name for name, ok in zip(kept, results) if ok]
+    dropped = len(kept) - len(names)
+    print(f"  verified {len(kept)} curated name(s): dropped {dropped} that no longer resolve, skipped {skipped} invalid or duplicate")
+    if len(names) < limit:
+        print(f"  {len(names)} name(s) left, fewer than the {limit} asked for")
+    return names[:limit]
 
 
-def update(registry, metadata):
-    ranked, is_valid, identity = REGISTRIES[registry]
-    limit = REGISTRY_TOP_N.get(registry, TOP_N)
+def update(registry):
+    spec = REGISTRIES[registry]
+    limit = spec.get("limit", TOP_N)
     path = DATA_DIR / f"{registry}-top{limit}.json"
-    print(f"{registry}: fetching top {limit}")
-    names = top_names(ranked(), is_valid, identity, limit)
-    content = json.dumps(names, indent=2) + "\n"
+    old = path.read_text(encoding="utf-8") if path.exists() else ""
+    old_names = set(read_names(path)) if old else set()
 
-    old = path.read_text(encoding="utf-8") if path.exists() else "[]"
-    old_names = set(json.loads(old))
+    if "fetch" in spec:
+        print(f"{registry}: fetching top {limit}")
+        names = top_names(spec["fetch"](), spec["valid"], spec["identity"], limit)
+    else:
+        print(f"{registry}: re-verifying the curated top {limit}")
+        names = verified_names(path, spec["verify"], spec["valid"], spec["identity"], limit)
+
+    content = json.dumps({"generated_at": time.strftime("%Y-%m-%d", time.gmtime()), "packages": names}, indent=2) + "\n"
     if content == old:
         print(f"{registry}: unchanged ({path.name})")
         return
     path.write_text(content, encoding="utf-8")
-    metadata[registry] = time.strftime("%Y-%m-%d", time.gmtime())
     added = len(set(names) - old_names)
     removed = len(old_names - set(names))
-    print(f"{registry}: wrote {path.name} (+{added} -{removed})")
+    print(f"{registry}: wrote {path.name} ({len(names)} names, +{added} -{removed})")
 
 
 def main():
@@ -269,10 +310,8 @@ def main():
     unknown = [r for r in registries if r not in REGISTRIES]
     if unknown:
         parser.error(f"unknown registry {unknown[0]!r} (choose from {', '.join(REGISTRIES)})")
-    metadata = read_metadata()
     for registry in registries:
-        update(registry, metadata)
-    write_metadata(metadata)
+        update(registry)
 
 
 if __name__ == "__main__":

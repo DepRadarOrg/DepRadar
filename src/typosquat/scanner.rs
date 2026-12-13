@@ -58,9 +58,13 @@ pub fn threshold_for(len: usize) -> usize {
 /// `null`, and unset signals become `null`, e.g.
 /// `{"candidate":"expresss","distance_match":["express",1],`
 /// `"edit_script":[{"op":"insert","position":7,"char":"s"}],`
-/// `"rank":111,"homoglyph_match":null,"digit_swap_match":null,`
+/// `"rank":263,"homoglyph_match":null,"digit_swap_match":null,`
 /// `"keyboard_typo":false,"scope_confusion":null,"combosquat":null,`
 /// `"confidence":40}`.
+///
+/// The rank, and with it the popularity part of the confidence, is the
+/// matched package's position in the bundled dataset, so it moves when the
+/// datasets are refreshed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ScanResult {
@@ -232,13 +236,16 @@ impl fmt::Display for ScanResult {
 /// Worked examples against the bundled dataset:
 ///
 /// - `react` → exact match, nothing fires: **0**.
-/// - `expresss` → distance 1 from `express` (npm rank 111): 30 + 10 = **40**.
-/// - full-width `ｒｅｑｕｅｓｔｓ` → homoglyph of `requests` (PyPI rank 44):
+/// - `expresss` → distance 1 from `express` (npm rank 263): 30 + 10 = **40**.
+/// - full-width `ｒｅｑｕｅｓｔｓ` → homoglyph of `requests` (PyPI rank 7):
 ///   50 + 15 = **65**.
 /// - `l0dash` → digit swap of `lodash` and distance 1 from it (npm rank
-///   607): 50 + 30 + 5 = **85**.
+///   257): 50 + 30 + 10 = **90**.
 /// - `reаct` with a Cyrillic `а` → homoglyph of `react` and distance 1 from
-///   it (npm rank 0): 50 + 30 + 20 = **100**.
+///   it (npm rank 151): 50 + 30 + 10 = **90**.
+///
+/// The ranks are the ones the bundled snapshot holds; the arithmetic is
+/// what the formula guarantees.
 pub fn confidence(
     distance_match: Option<&(String, usize)>,
     homoglyph_match: Option<&str>,
@@ -532,10 +539,23 @@ mod tests {
     fn serializes_to_exact_json_for_distance_match() {
         let result = score_package("expresss");
         let json = serde_json::to_string(&result).expect("ScanResult serializes");
-        assert_eq!(
-            json,
-            r#"{"candidate":"expresss","distance_match":["express",1],"edit_script":[{"op":"insert","position":7,"char":"s"}],"rank":111,"homoglyph_match":null,"digit_swap_match":null,"keyboard_typo":false,"scope_confusion":null,"combosquat":null,"affix":null,"separator_swap_match":null,"bitsquat_match":null,"confidence":40}"#
+        // The key order, the nulls and the edit-script shape are the wire
+        // contract. The rank is the matched package's position in the
+        // bundled dataset, so it is read from there instead of being frozen
+        // at one snapshot's value; express sits in the rank 100..500 band,
+        // which is where the popularity part of the confidence comes from.
+        let expected = format!(
+            concat!(
+                r#"{{"candidate":"expresss","distance_match":["express",1],"#,
+                r#""edit_script":[{{"op":"insert","position":7,"char":"s"}}],"#,
+                r#""rank":{},"homoglyph_match":null,"digit_swap_match":null,"#,
+                r#""keyboard_typo":false,"scope_confusion":null,"combosquat":null,"#,
+                r#""affix":null,"separator_swap_match":null,"bitsquat_match":null,"#,
+                r#""confidence":40}}"#,
+            ),
+            rank("express").expect("express is in the dataset")
         );
+        assert_eq!(json, expected);
     }
 
     #[test]
@@ -577,9 +597,33 @@ mod tests {
 
     #[test]
     fn display_renders_transposition() {
-        // "react" with 'a' and 'c' swapped.
-        let result = score_package("recat");
-        assert_eq!(result.distance_match, Some(("react".to_string(), 1)));
+        // "react" with 'a' and 'c' swapped. The result is built here
+        // rather than scored: npm also lists "recast", which "recat" is a
+        // single insertion away from, so which neighbour the scanner picks
+        // depends on the dataset. This test is about the rendering.
+        let result = ScanResult {
+            candidate: "recat".to_string(),
+            distance_match: Some(("react".to_string(), 1)),
+            edit_script: edit_script("react", "recat"),
+            rank: rank("react"),
+            homoglyph_match: None,
+            digit_swap_match: None,
+            keyboard_typo: false,
+            scope_confusion: None,
+            combosquat: None,
+            affix: None,
+            separator_swap_match: None,
+            bitsquat_match: None,
+            confidence: confidence(
+                Some(&("react".to_string(), 1)),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ),
+        };
         assert_eq!(
             result.edit_script,
             vec![EditOp::Transpose {
@@ -596,10 +640,20 @@ mod tests {
     #[test]
     fn rank_is_reported_and_react_outranks_a_tail_entry() {
         let react = score_package("re\u{0430}ct");
-        assert_eq!(react.rank, Some(0));
-        let tail = rank("lodash").expect("lodash is in the dataset");
-        assert!(tail > 0, "lodash should not be rank 0");
-        assert!(react.rank.unwrap() < tail);
+        // The reported rank is the matched package's spot in the dataset,
+        // not a fixed number: it moves when the snapshot is refreshed.
+        assert_eq!(react.rank, rank("react"));
+
+        // The last entry of the combined list is its least popular one.
+        let tail = popular_packages()
+            .last()
+            .expect("the bundled dataset should not be empty");
+        let tail_rank = rank(tail).expect("the tail entry should be ranked");
+        assert!(
+            react.rank.unwrap_or(usize::MAX) < tail_rank,
+            "expected 'react' (rank {:?}) to outrank the tail entry {tail:?} (rank {tail_rank})",
+            react.rank
+        );
     }
 
     #[test]

@@ -14,6 +14,11 @@
 //! sources). [`popularity_rank`] relies on that ordering; nothing else depends
 //! on the exact order or count.
 //!
+//! Maven Central and the Go module proxy publish no download or import
+//! ranking, so those two lists are curated instead: the script re-checks
+//! every name against the live registry on each run and keeps the curated
+//! order.
+//!
 //! Every dataset also records the date it was generated (`generated_at`), so
 //! CI can fail when a list has gone stale — see [`dataset_age_days`] and the
 //! `datasets_are_not_stale` test.
@@ -75,15 +80,17 @@ fn generated_at(raw: &str) -> Option<String> {
 }
 
 /// The `generated_at` date of each bundled dataset, in the same order as
-/// [`registry_lists`]: npm, PyPI, crates.io, RubyGems, Go, Packagist.
+/// [`registry_lists`]: npm, PyPI, crates.io, RubyGems, Maven Central, Go,
+/// Packagist.
 ///
 /// Returns `None` for a dataset that records no date.
-pub fn dataset_generation_dates() -> [Option<String>; 6] {
+pub fn dataset_generation_dates() -> [Option<String>; 7] {
     [
         generated_at(NPM_TOP_PACKAGES_JSON),
         generated_at(PYPI_TOP_PACKAGES_JSON),
         generated_at(CRATES_TOP_PACKAGES_JSON),
         generated_at(RUBYGEMS_TOP_PACKAGES_JSON),
+        generated_at(MAVEN_TOP_PACKAGES_JSON),
         generated_at(GO_TOP_PACKAGES_JSON),
         generated_at(PACKAGIST_TOP_PACKAGES_JSON),
     ]
@@ -124,33 +131,36 @@ fn days_from_civil((year, month, day): (i64, u32, u32)) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Loads the bundled npm, PyPI, crates.io, RubyGems, Go module and Packagist
-/// popular-package lists and returns them as a single combined list.
+/// Loads the bundled npm, PyPI, crates.io, RubyGems, Maven Central, Go
+/// module and Packagist popular-package lists and returns them as a single
+/// combined list.
 ///
 /// npm entries come first, in file order, followed by PyPI, crates.io,
-/// RubyGems, Go and then Packagist entries, each in file order. Names are
-/// returned as-is; no normalisation or de-duplication is applied — that
-/// belongs with the (not-yet-written) scoring logic.
+/// RubyGems, Maven Central, Go and then Packagist entries, each in file
+/// order. Names are returned as-is; no normalisation or de-duplication is
+/// applied — that belongs with the (not-yet-written) scoring logic.
 pub fn load_popular_packages() -> Vec<String> {
     let mut combined = parse_dataset(NPM_TOP_PACKAGES_JSON);
     combined.extend(parse_dataset(PYPI_TOP_PACKAGES_JSON));
     combined.extend(parse_dataset(CRATES_TOP_PACKAGES_JSON));
     combined.extend(parse_dataset(RUBYGEMS_TOP_PACKAGES_JSON));
+    combined.extend(parse_dataset(MAVEN_TOP_PACKAGES_JSON));
     combined.extend(parse_dataset(GO_TOP_PACKAGES_JSON));
     combined.extend(parse_dataset(PACKAGIST_TOP_PACKAGES_JSON));
     combined
 }
 
-/// The npm, PyPI, crates.io, RubyGems, Go and Packagist lists, parsed once
-/// and cached for the life of the process.
-fn registry_lists() -> &'static [Vec<String>; 6] {
-    static LISTS: OnceLock<[Vec<String>; 6]> = OnceLock::new();
+/// The npm, PyPI, crates.io, RubyGems, Maven Central, Go and Packagist
+/// lists, parsed once and cached for the life of the process.
+fn registry_lists() -> &'static [Vec<String>; 7] {
+    static LISTS: OnceLock<[Vec<String>; 7]> = OnceLock::new();
     LISTS.get_or_init(|| {
         [
             parse_dataset(NPM_TOP_PACKAGES_JSON),
             parse_dataset(PYPI_TOP_PACKAGES_JSON),
             parse_dataset(CRATES_TOP_PACKAGES_JSON),
             parse_dataset(RUBYGEMS_TOP_PACKAGES_JSON),
+            parse_dataset(MAVEN_TOP_PACKAGES_JSON),
             parse_dataset(GO_TOP_PACKAGES_JSON),
             parse_dataset(PACKAGIST_TOP_PACKAGES_JSON),
         ]
@@ -774,7 +784,7 @@ mod tests {
 
     #[test]
     fn known_go_module_typosquat_is_flagged() {
-        let go = parse_string_array(GO_TOP_PACKAGES_JSON);
+        let go = parse_dataset(GO_TOP_PACKAGES_JSON);
         // `github.com/gin-gonic/gin` is a top Go module; a one-character
         // misspelling of it must be recognised as a typosquat.
         let typosquat = "github.com/gin-gonic/gim";
@@ -840,7 +850,7 @@ mod tests {
 
     #[test]
     fn known_packagist_typosquat_is_flagged() {
-        let packagist = parse_string_array(PACKAGIST_TOP_PACKAGES_JSON);
+        let packagist = parse_dataset(PACKAGIST_TOP_PACKAGES_JSON);
         // `laravel/framework` is a top Composer package; a one-character
         // misspelling of it must be recognised as a typosquat.
         let typosquat = "laravel/framewerk";
@@ -865,10 +875,21 @@ mod tests {
 
     #[test]
     fn rank_is_zero_based_and_matches_list_position() {
-        // `react` is the first entry of the npm list, so its rank is 0.
-        assert_eq!(rank("react"), Some(0));
+        // `rank` is the zero-based position in the name's own registry,
+        // so it follows the bundled snapshot instead of freezing one run's
+        // ordering: `react` is an npm package and nothing else.
+        let npm = parse_dataset(NPM_TOP_PACKAGES_JSON);
+        let position = npm
+            .iter()
+            .position(|name| name == "react")
+            .expect("expected 'react' in the npm dataset");
+        assert_eq!(rank("react"), Some(position));
         // `rank` and `popularity_rank` are the same function.
         assert_eq!(rank("react"), popularity_rank("react"));
+
+        // Zero-based: the first entry of the list ranks 0.
+        let first = npm.first().expect("npm list should not be empty");
+        assert_eq!(rank(first), Some(0));
     }
 
     #[test]

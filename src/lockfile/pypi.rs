@@ -646,7 +646,8 @@ mod tests {
     fn uv_lock_marks_project_dependencies_direct() {
         let deps = parse_uv_lock(UV_LOCK).unwrap();
         // The virtual `my-app` project package is not a dependency.
-        assert_eq!(deps.len(), 6);
+        // The fixture has six [[package]] blocks; this one is the project.
+        assert_eq!(deps.len(), 5);
         assert!(deps.iter().all(|d| d.name != "my-app"));
         assert!(deps.iter().all(|d| d.ecosystem == Ecosystem::PyPI));
 
@@ -663,6 +664,10 @@ mod tests {
         assert_eq!(certifi.version.as_deref(), Some("2024.8.30"));
         assert!(!certifi.direct);
         assert!(!certifi.dev);
+        assert_eq!(
+            find(&deps, "typing-extensions").version.as_deref(),
+            Some("4.12.2")
+        );
 
         // Pulled in by the dev-only pytest, but not declared by the project.
         assert!(!find(&deps, "iniconfig").direct);

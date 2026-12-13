@@ -412,16 +412,24 @@ mod tests {
 
     #[test]
     fn parse_file_rejects_unknown_and_unsupported_files() {
+        // A file name no parser claims is rejected before anything is read.
         assert!(matches!(
-            parse_file("go.sum"),
+            parse_file("does/not/exist/Gemfile.lock.bak"),
             Err(ParseError::UnknownFile(_))
         ));
+        // A recognised format whose parser is not wired into parse_file yet.
         assert!(matches!(
             parse_file("does/not/exist/package-lock.json"),
             Err(ParseError::Unsupported(LockfileKind::PackageLock))
         ));
+        // A recognised, parseable format whose file is missing: the failure is
+        // the read, not the name.
         assert!(matches!(
             parse_file("does/not/exist/Cargo.lock"),
+            Err(ParseError::Io(_))
+        ));
+        assert!(matches!(
+            parse_file("does/not/exist/go.sum"),
             Err(ParseError::Io(_))
         ));
     }

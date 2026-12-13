@@ -1046,9 +1046,14 @@ mod deprecation_license_tests {
         let path = dir.path().join("Cargo.lock");
         std::fs::write(
             &path,
+            // A yanked version is a published crate, so its Cargo.lock entry
+            // carries the registry source; entries without one are workspace
+            // members and never reach the registry lookup.
             r#"[[package]]
 name = "yanked-crate"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0000000000000000000000000000000000000000000000000000000000000000"
 "#,
         )
         .unwrap();

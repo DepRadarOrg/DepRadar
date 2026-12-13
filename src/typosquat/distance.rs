@@ -160,14 +160,16 @@ pub fn edit_script(from: &str, to: &str) -> Vec<EditOp> {
     }
 
     // Walk back through the table, collecting operations in reverse.
+    //
+    // When a string repeats a character, several minimal scripts describe the
+    // same edit: 'express' -> 'expresss' can insert the extra 's' anywhere in
+    // the trailing run of 's'. Emitting the operation *before* falling back to
+    // a match picks the alignment that puts the edit as late as possible,
+    // which is the one a reader expects: "inserted 's' at 7", not "at 5".
     let mut ops: Vec<EditOp> = Vec::new();
     let (mut i, mut j) = (n, m);
     while i > 0 || j > 0 {
-        if i > 0 && j > 0 && a[i - 1] == b[j - 1] && dp[i][j] == dp[i - 1][j - 1] {
-            // Match: no operation.
-            i -= 1;
-            j -= 1;
-        } else if i >= 2
+        if i >= 2
             && j >= 2
             && a[i - 1] == b[j - 2]
             && a[i - 2] == b[j - 1]
@@ -180,7 +182,7 @@ pub fn edit_script(from: &str, to: &str) -> Vec<EditOp> {
             });
             i -= 2;
             j -= 2;
-        } else if i > 0 && j > 0 && dp[i][j] == dp[i - 1][j - 1] + 1 {
+        } else if i > 0 && j > 0 && a[i - 1] != b[j - 1] && dp[i][j] == dp[i - 1][j - 1] + 1 {
             ops.push(EditOp::Substitute {
                 pos: i - 1,
                 from: a[i - 1],
@@ -194,12 +196,15 @@ pub fn edit_script(from: &str, to: &str) -> Vec<EditOp> {
                 ch: a[i - 1],
             });
             i -= 1;
-        } else {
-            // Must be an insertion of b[j-1].
+        } else if j > 0 && dp[i][j] == dp[i][j - 1] + 1 {
             ops.push(EditOp::Insert {
                 pos: j - 1,
                 ch: b[j - 1],
             });
+            j -= 1;
+        } else {
+            // Match: no operation.
+            i -= 1;
             j -= 1;
         }
     }

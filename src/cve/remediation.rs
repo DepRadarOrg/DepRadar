@@ -244,7 +244,10 @@ impl Pep440 {
         let release_end = rest
             .find(|c: char| !(c.is_ascii_digit() || c == '.'))
             .unwrap_or(rest.len());
-        let release_str = &rest[..release_end];
+        // A '.' immediately before a post/dev/pre marker is that marker's
+        // separator, not another release separator: in '1.0.post1' and
+        // '2.0.dev1' the release stops at the last digit.
+        let release_str = rest[..release_end].trim_end_matches('.');
         if release_str.is_empty() {
             return None;
         }
@@ -370,14 +373,16 @@ impl Ord for Pep440 {
             }
         }
 
-        // Pre-release: a version without a pre-release sorts above one
-        // with a pre-release (given equal release).
-        let ord = match (&self.pre, &other.pre) {
-            (None, None) => Ordering::Equal,
-            (None, Some(_)) => Ordering::Greater,
-            (Some(_), None) => Ordering::Less,
-            (Some(a), Some(b)) => a.cmp(b),
-        };
+        // Pre-release, per PEP 440: a dev release with neither a pre-release
+        // nor a post-release ('2.0.dev1') sorts below every pre-release of the
+        // same release, and every other version without a pre-release ('2.0',
+        // '2.0.post1') sorts above them.
+        let ord = pre_release_rank(self)
+            .cmp(&pre_release_rank(other))
+            .then_with(|| match (&self.pre, &other.pre) {
+                (Some(a), Some(b)) => a.cmp(b),
+                _ => Ordering::Equal,
+            });
         if ord != Ordering::Equal {
             return ord;
         }
@@ -427,6 +432,25 @@ impl Ord for Pep440 {
                 Ordering::Equal
             }
         }
+    }
+}
+
+/// PEP 440 pre-release rank of a version: 0 for a dev release with neither a
+/// pre-release nor a post-release ('2.0.dev1'), 1 for a pre-release
+/// ('2.0a1'), 2 for anything else ('2.0', '2.0.post1').
+///
+/// The rank settles the three cases before their details are compared; it is
+/// the ordering PEP 440 gives the "_pre" key of its version comparison
+/// algorithm.
+fn pre_release_rank(version: &Pep440) -> u8 {
+    match (
+        version.pre.is_some(),
+        version.post.is_some(),
+        version.dev.is_some(),
+    ) {
+        (false, false, true) => 0,
+        (true, _, _) => 1,
+        (false, _, _) => 2,
     }
 }
 
