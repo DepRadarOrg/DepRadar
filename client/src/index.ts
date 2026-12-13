@@ -141,7 +141,6 @@ export function proofHex(value: unknown): string | null {
   return Buffer.from(value).toString("hex");
 }
 
-
 /**
  * RFC 4180 quoting: wrap in quotes only when the value contains a comma, quote,
  * CR or LF, and double any inner quotes. Unquoted output stays readable in a
@@ -158,6 +157,11 @@ export function csvRow(values: unknown[]): string {
   return values.map(csvCell).join(",");
 }
 
+/** The contract returns decoded ScVal, so a field is genuinely unknown until read. */
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
 export const CSV_COLUMNS = [
   "bounty_id",
   "status",
@@ -172,24 +176,26 @@ export const CSV_COLUMNS = [
 
 /** One row per bounty. Unknown fields become empty cells rather than "undefined". */
 export function csvDocument(results: BountyResult[]): string {
-  const lines = [csvRow([...CSV_COLUMNS])];
-  for (const result of results) {
-    const bounty = (result.bounty ?? {}) as Record<string, unknown>;
-    lines.push(
-      csvRow([
-        result.bounty_id,
-        bounty.status,
-        bounty.amount,
-        bounty.token,
-        bounty.creator,
-        bounty.issue_ref,
-        bounty.deadline,
-        Array.isArray(result.claims) ? result.claims.length : 0,
-        result.proof_ref ?? "",
-      ]),
-    );
-  }
-  return lines.join("\n");
+  return [csvRow([...CSV_COLUMNS]), ...results.map(csvRowOf)].join("\n");
+}
+
+function csvRowOf(result: BountyResult): string {
+  const bounty = asRecord(result.bounty);
+  return csvRow([
+    result.bounty_id,
+    bounty.status,
+    bounty.amount,
+    bounty.token,
+    bounty.creator,
+    bounty.issue_ref,
+    bounty.deadline,
+    countClaims(result.claims),
+    result.proof_ref ?? "",
+  ]);
+}
+
+function countClaims(claims: unknown): number {
+  return Array.isArray(claims) ? claims.length : 0;
 }
 
 function printBounty(result: BountyResult) {
