@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterByStatus } from "./bountyFilter";
-import type { Bounty } from "./types";
+import type { Bounty, BountyStatus } from "./types";
 
 const bounty = (id: number, status: Bounty["status"]): Bounty => ({
   id,
@@ -17,24 +17,30 @@ const bounty = (id: number, status: Bounty["status"]): Bounty => ({
 
 const all = [bounty(1, "Open"), bounty(2, "Released"), bounty(3, "Open"), bounty(4, "Cancelled")];
 
+const cases: [BountyStatus, number[]][] = [
+  ["Open", [1, 3]],
+  ["Released", [2]],
+  ["Cancelled", [4]],
+];
+
 describe("filterByStatus", () => {
   it("returns the list untouched when no status is given", () => {
     expect(filterByStatus(all)).toBe(all);
   });
 
-  it("keeps only bounties with the requested status", () => {
-    expect(filterByStatus(all, "Open").map((b) => b.id)).toEqual([1, 3]);
-    expect(filterByStatus(all, "Released").map((b) => b.id)).toEqual([2]);
-    expect(filterByStatus(all, "Cancelled").map((b) => b.id)).toEqual([4]);
+  it.each(cases)("keeps only the %s bounties", (status, ids) => {
+    expect(filterByStatus(all, status).map((b) => b.id)).toEqual(ids);
   });
 
   it("returns an empty list rather than throwing when nothing matches", () => {
     expect(filterByStatus([bounty(1, "Open")], "Cancelled")).toEqual([]);
   });
 
-  it("does not mutate the input", () => {
+  it("does not remove or reorder the input", () => {
     const input = [bounty(1, "Open"), bounty(2, "Released")];
+
     filterByStatus(input, "Open");
-    expect(input).toHaveLength(2);
+
+    expect(input.map((b) => b.id)).toEqual([1, 2]);
   });
 });

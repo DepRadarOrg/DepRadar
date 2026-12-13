@@ -9,6 +9,3 @@ export function filterByStatus(bounties: Bounty[], status?: BountyStatus): Bount
   if (status === undefined) return bounties;
   return bounties.filter((bounty) => bounty.status === status);
 }
-
-/** Every status a bounty can have, in the order the chips present them. */
-export const BOUNTY_STATUSES: BountyStatus[] = ["Open", "Released", "Cancelled"];

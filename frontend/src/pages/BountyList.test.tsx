@@ -26,9 +26,9 @@ vi.mock("../lib/contract", () => ({
   listBountiesPage: vi.fn(async () => ({ bounties: fixtures, nextBeforeId: null })),
 }));
 
-function renderList() {
+function renderList(initialEntries: string[] = ["/"]) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <BountyList />
     </MemoryRouter>,
   );
@@ -71,11 +71,7 @@ describe("BountyList search", () => {
 
 describe("BountyList status filter", () => {
   it("preselects the chip named in the URL, so a reload keeps the choice", async () => {
-    render(
-      <MemoryRouter initialEntries={["/?status=open"]}>
-        <BountyList />
-      </MemoryRouter>,
-    );
+    renderList(["/?status=open"]);
     await screen.findAllByText(/express/);
 
     const openChip = screen.getByRole("tab", { name: /^Open/ });
