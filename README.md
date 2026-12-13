@@ -1,6 +1,6 @@
 # DepRadar
 
-[![Scanned by DepRadar](https://depradarorg.github.io/DepRadar/repo-scan.svg)](docs/repo-scan/operations.md)
+[Scanned by DepRadar](docs/repo-scan/operations.md)
 
 ![DepRadar](./assets/banner.svg)
 
@@ -61,8 +61,10 @@ flowchart LR
   bounty and its claims, holds no authority, and needs no wallet. Run it
   with `cd frontend && npm ci && npm run dev`.
 
-  Live build: <https://depradarorg.github.io/DepRadar/> (deployed from `main`
-  by `.github/workflows/pages.yml`).
+  There is no hosted build yet: the `Pages` workflow
+  (`.github/workflows/pages.yml`) builds this frontend on every push to `main`,
+  but Pages must be enabled in the repository settings before its URL resolves.
+  Run it locally with the two commands above.
 
 ## Scanning a lockfile (CLI)
 
@@ -288,7 +290,7 @@ verified, with the full trail auditable by anyone.
 - **[Tutorial](docs/tutorial.md)** — report your first typosquat from scan to payout
 - **[FAQ](docs/FAQ.md)** — common questions about bounties, findings, and deployment
 - **[Contract events](docs/events.md)** — topic and data layout of each `deprader_router` event, for indexers and the dashboard
-- **[API Documentation](https://depradarorg.github.io/DepRadar/api/)** — Rust API docs for the scanner toolkit
+- **API documentation** — generate it locally with `cargo doc --open`; there is no hosted copy yet
 
 ## Status & Roadmap
 

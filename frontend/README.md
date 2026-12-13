@@ -40,7 +40,7 @@ the panel says the scanner isn't available and everything else works.
 | `npm run lint` | oxlint (CI fails on any warning) |
 | `npm test` | Vitest unit and component tests |
 | `npm run build` | Production build to `dist/` |
-| `npm run build:wasm` | Builds the typosquat scanner (`crates/typosquat-wasm`) into `public/wasm/` with [`wasm-pack`](https://rustwasm.github.io/wasm-pack/) |
+| `npm run build:wasm` | Builds the typosquat scanner (`crates/typosquat-wasm`) into `public/wasm/` with [`wasm-pack`](https://rustwasm.github.io/docs/wasm-pack/) |
 
 ## Layout
 

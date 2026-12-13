@@ -1,0 +1,53 @@
+name: markdown-links
+
+# Bounty #432: catch dead links in docs before a reader does.
+# Scoped to Markdown changes: a link check on every source push is noise.
+
+on:
+  pull_request:
+    paths:
+      - "**/*.md"
+      - ".github/workflows/markdown-links.yml"
+  push:
+    branches: [main]
+    paths:
+      - "**/*.md"
+  schedule:
+    # Weekly: a link that was alive when written can die later.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lychee:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          # Two exclusions, both deliberate:
+          #   localhost/127.0.0.1 -- the docs show dev-server URLs that only
+          #     exist while the app is running; a checker can never reach them.
+          #   mailto: -- an address cannot be verified, so flagging it is noise.
+          args: >-
+            --no-progress
+            --max-retries 2
+            --timeout 20
+            --exclude '^https?://(localhost|127\.0\.0\.1)'
+            --exclude '^mailto:'
+            --accept 200,206,429
+            './**/*.md'
+          fail: true
+
+      - name: Summarise failures
+        if: failure()
+        run: |
+          echo "### Dead links found" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "```" >> "$GITHUB_STEP_SUMMARY"
+          cat lychee/out.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo "```" >> "$GITHUB_STEP_SUMMARY"

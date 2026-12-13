@@ -47,7 +47,7 @@ A minimal Node/TypeScript wrapper around the contract's read methods, used for s
 
 ### Identity Verifier (`src/identity/`)
 
-Links GitHub identities to Stellar addresses so that a claim's `proof_ref` (a GitHub PR) can be tied to the address that receives the payout. The claimant signs their Stellar address with their Stellar key and posts the signature in a gist or PR comment; the verifier (`src/identity/`) checks the signature against the claimed address. Verified links are stored off-chain as JSON. See [identity-verification.md](identity-verification.md) for the trust model and the exact verification steps.
+Links GitHub identities to Stellar addresses so that a claim's `proof_ref` (a GitHub PR) can be tied to the address that receives the payout. The claimant signs their Stellar address with their Stellar key and posts the signature in a gist or PR comment; the verifier (`src/identity/`) checks the signature against the claimed address. Verified links are stored off-chain as JSON. See identity-verification.md (page not written yet) for the trust model and the exact verification steps.
 
 ## Sequence Diagrams
 

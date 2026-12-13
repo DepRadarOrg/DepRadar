@@ -176,7 +176,7 @@ npm start -- --bounty-id 1
 }
 ```
 
-Or visit the [dashboard](https://depradarorg.github.io/DepRadar/) and find your bounty in the list.
+Or visit the [dashboard](http://localhost:5173) (run `cd frontend && npm ci && npm run dev` first) and find your bounty in the list.
 
 ## Step 5: Submit a Claim
 
@@ -296,7 +296,7 @@ You'll see the `create_bounty`, `submit_claim`, and `release` calls in the contr
 
 ## Step 8: Try the Dashboard
 
-Open the [DepRadar dashboard](https://depradarorg.github.io/DepRadar/) in your browser. You'll see:
+Open the [DepRadar dashboard](http://localhost:5173) in your browser. You'll see:
 
 - **Home page**: all bounties, with live stats (total paid out, bounties funded, claims submitted)
 - **Bounty list**: filter by Open / Paid Out / Refunded
@@ -364,6 +364,6 @@ Make sure the package name is in the lockfile exactly as it appears on the regis
 
 - [DepRadar GitHub](https://github.com/DepRadarOrg/DepRadar)
 - [Testnet contract](https://stellar.expert/explorer/testnet/contract/CCPRQANY467KKE4ROKCNW6TH3LY3EPVFRXIXJ5V4VCYHLJKWZPOZYQJQ)
-- [Dashboard](https://depradarorg.github.io/DepRadar/)
+- [Dashboard](http://localhost:5173) — the local dev server; see the frontend README
 - [Stellar Laboratory](https://laboratory.stellar.org/)
 - [Stellar CLI docs](https://developers.stellar.org/docs/tools/stellar-cli)
