@@ -113,7 +113,7 @@ fn published_label(published: SystemTime, now: SystemTime) -> String {
 /// Renders a single finding line, including the KEV marker, EPSS score and
 /// advisory publish age when present.
 fn finding_line(
-    finding: &crate::pipeline::Finding,
+    finding: &crate::model::Finding,
     severity: Severity,
     color: bool,
     now: SystemTime,
@@ -127,10 +127,14 @@ fn finding_line(
         line.push(' ');
         line.push_str(&known_exploited_tag(color));
     }
-    if let Some(epss) = finding.epss {
+    if let Some(epss) = finding.epss_score {
         let _ = write!(line, " (EPSS: {epss:.2})");
     }
-    if let Some(published) = finding.published {
+    if let Some(published) = finding
+        .published
+        .as_deref()
+        .and_then(crate::cve::osv_client::parse_rfc3339)
+    {
         let _ = write!(line, " ({})", published_label(published, now));
     }
     line
@@ -268,7 +272,8 @@ fn format_duration(elapsed: std::time::Duration) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pipeline::{Finding, FindingKind, Report, ReportSummary};
+    use crate::model::{Ecosystem, Finding, FindingKind};
+    use crate::pipeline::{Report, Summary};
 
     #[test]
     fn no_color_wins_over_everything() {
@@ -315,30 +320,20 @@ mod tests {
 
     #[test]
     fn mal_finding_renders_critical_with_malware_label() {
-        use crate::cve::Finding;
-        use crate::pipeline::{Report, Summary};
-
         let finding = Finding {
             package: "evil-crate".to_string(),
             version: Some("1.0.0".to_string()),
-            advisory: "MAL-2024-1234".to_string(),
-            summary: "Malicious package".to_string(),
-            severity: None,
-        };
-        let report = Report {
-            path: std::path::PathBuf::from("Cargo.lock"),
-            findings: vec![finding],
-            suppressed: Vec::new(),
-            warnings: Vec::new(),
-            dependencies: Vec::new(),
-            timings: Vec::new(),
-            summary: Summary {
-                packages: 1,
-                queried: 1,
-                vulnerabilities: 1,
-                ..Summary::default()
+            ecosystem: Ecosystem::CratesIo,
+            direct: true,
+            path: Vec::new(),
+            kind: FindingKind::Vulnerability {
+                advisory_id: "MAL-2024-1234".to_string(),
             },
+            known_exploited: false,
+            epss_score: None,
+            published: None,
         };
+        let report = sample_report(finding);
         let advisories = AdvisorySeverities::default();
         let opts = TextOptions {
             color: false,
@@ -351,25 +346,35 @@ mod tests {
 
     fn sample_finding() -> Finding {
         Finding {
-            kind: FindingKind::Vulnerability,
             package: "openssl".to_string(),
             version: Some("1.0.0".to_string()),
-            aliases: vec!["CVE-2021-44228".to_string()],
+            ecosystem: Ecosystem::Npm,
+            direct: true,
+            path: Vec::new(),
+            kind: FindingKind::Vulnerability {
+                advisory_id: "GHSA-test".to_string(),
+            },
             known_exploited: true,
-            epss: Some(0.97),
-            ..Finding::default()
+            epss_score: Some(0.97),
+            published: None,
         }
     }
 
     fn sample_report(finding: Finding) -> Report {
         Report {
             path: std::path::PathBuf::from("Cargo.toml"),
+            ecosystem: finding.ecosystem,
             findings: vec![finding],
-            summary: ReportSummary {
+            suppressed: Vec::new(),
+            warnings: Vec::new(),
+            dependencies: Vec::new(),
+            timings: Vec::new(),
+            summary: Summary {
+                packages: 1,
+                queried: 1,
                 vulnerabilities: 1,
-                ..ReportSummary::default()
+                ..Summary::default()
             },
-            ..Report::default()
         }
     }
 
@@ -398,7 +403,7 @@ mod tests {
     fn omits_marker_and_score_when_absent() {
         let mut finding = sample_finding();
         finding.known_exploited = false;
-        finding.epss = None;
+        finding.epss_score = None;
         let report = sample_report(finding);
         let advisories = AdvisorySeverities::default();
         let opts = TextOptions {
@@ -436,7 +441,12 @@ mod tests {
     #[test]
     fn renders_published_age_on_finding_line() {
         let mut finding = sample_finding();
-        finding.published = Some(SystemTime::now() - Duration::from_secs(3 * 86_400));
+        let published = "2020-06-01T00:00:00Z";
+        finding.published = Some(published.to_string());
+        let expected = published_label(
+            crate::cve::osv_client::parse_rfc3339(published).unwrap(),
+            SystemTime::now(),
+        );
         let report = sample_report(finding);
         let advisories = AdvisorySeverities::default();
         for verbosity in [Verbosity::Quiet, Verbosity::Normal] {
@@ -446,7 +456,7 @@ mod tests {
             };
             let text = render(&report, &advisories, &opts);
             assert!(
-                text.contains("published 3 days ago"),
+                text.contains(&expected),
                 "missing publish age in {verbosity:?}: {text}"
             );
         }

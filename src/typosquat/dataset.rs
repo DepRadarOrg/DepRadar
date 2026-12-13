@@ -21,6 +21,7 @@
 use std::sync::OnceLock;
 
 /// Raw JSON text of the npm popular-package list, embedded at compile time.
+///
 const NPM_TOP_PACKAGES_JSON: &str = include_str!("../../data/popular-packages/npm-top5000.json");
 
 /// Raw JSON text of the PyPI popular-package list, embedded at compile time.
@@ -49,11 +50,6 @@ const GO_TOP_PACKAGES_JSON: &str = include_str!("../../data/popular-packages/go-
 /// time.
 const PACKAGIST_TOP_PACKAGES_JSON: &str =
     include_str!("../../data/popular-packages/packagist-top1000.json");
-
-/// Raw JSON text of the allowlist of legitimate near-collisions, embedded at
-/// compile time.
-#[allow(dead_code)]
-const ALLOWLIST_JSON: &str = include_str!("../../data/allowlist.json");
 
 /// Maximum age, in days, a bundled dataset may reach before CI fails.
 ///
@@ -166,6 +162,15 @@ fn registry_lists() -> &'static [Vec<String>; 6] {
 pub fn popular_packages() -> &'static [String] {
     static COMBINED: OnceLock<Vec<String>> = OnceLock::new();
     COMBINED.get_or_init(load_popular_packages)
+}
+
+/// Whether `name` is in the PyPI list.
+///
+/// PEP 503 already treats `-`, `_` and `.` as the same character on PyPI, so
+/// a separator variant there is not a distinct package; the scanner uses this
+/// to keep that signal off PyPI names.
+pub fn is_pypi_package(name: &str) -> bool {
+    registry_lists()[1].iter().any(|entry| entry == name)
 }
 
 /// Zero-based popularity rank of `name` within its own registry list (0 is
@@ -380,6 +385,18 @@ mod tests {
                     .chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-._".contains(c))
         }
+
+        match name.split_once(':') {
+            Some((group, artifact)) => {
+                is_valid_part(group)
+                    && group.contains('.')
+                    && !group.starts_with('.')
+                    && !group.ends_with('.')
+                    && is_valid_part(artifact)
+            }
+            None => false,
+        }
+    }
 
     /// Go modules: a slash-separated import path whose segments are made of
     /// `a-z 0-9 - . _ ~`, none empty, and the whole path lowercase.

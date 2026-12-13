@@ -205,12 +205,20 @@ fn ignore_file_suppresses_matching_findings_until_they_expire() {
             advisories: Some(&osv),
             ignore: Some(&ignore),
             today: Date::parse(today),
+            ..ScanOptions::default()
         };
         scan_lockfile(fixture("npm-basic/package-lock.json"), &opts).unwrap()
     };
 
     let active = scan_on("2026-10-16");
-    assert!(!active.has_findings(), "findings: {:#?}", active.findings);
+    // The fixture also installs a package from a `file:` path, which is its
+    // own finding and has nothing to do with the ignore entry under test.
+    let unsuppressed: Vec<&_> = active
+        .findings
+        .iter()
+        .filter(|finding| !matches!(finding.kind, FindingKind::NonRegistrySource { .. }))
+        .collect();
+    assert!(unsuppressed.is_empty(), "findings: {unsuppressed:#?}");
     assert_eq!(active.suppressed.len(), 1);
     assert_eq!(active.suppressed[0].finding.package, "lodash");
     assert_eq!(

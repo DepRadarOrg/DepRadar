@@ -320,30 +320,24 @@ fn normalize_separators(name: &str) -> String {
 ///
 /// PyPI is skipped because PEP 503 already treats `-`, `_` and `.` as the
 /// same name, so a separator variant there is not a distinct package.
-fn separator_swap_impersonation(
-    normalized: &str,
-    dataset: &[super::dataset::PopularPackage],
-) -> Option<String> {
+fn separator_swap_impersonation(normalized: &str, dataset: &[String]) -> Option<String> {
     let folded = normalize_separators(normalized);
     if !folded.contains('-') {
         return None;
     }
     dataset
         .iter()
-        .filter(|pkg| pkg.ecosystem != "pypi")
-        .find(|pkg| {
-            let target = normalize_separators(&pkg.name);
-            target == folded && pkg.name != normalized
+        .filter(|name| !super::dataset::is_pypi_package(name))
+        .find(|name| {
+            let target = normalize_separators(name);
+            target == folded && *name != normalized
         })
-        .map(|pkg| pkg.name.clone())
+        .cloned()
 }
 
 /// Detects bitsquatting: flipping a single bit of one character of the
 /// candidate yields a popular package name.
-fn bitsquat_impersonation(
-    normalized: &str,
-    dataset: &[super::dataset::PopularPackage],
-) -> Option<String> {
+fn bitsquat_impersonation(normalized: &str, dataset: &[String]) -> Option<String> {
     let chars: Vec<char> = normalized.chars().collect();
     for (i, &c) in chars.iter().enumerate() {
         for bit in 0..8u32 {
@@ -357,8 +351,8 @@ fn bitsquat_impersonation(
             let mut candidate: String = chars[..i].iter().collect();
             candidate.push(replacement);
             candidate.extend(&chars[i + 1..]);
-            if let Some(pkg) = dataset.iter().find(|pkg| pkg.name == candidate) {
-                return Some(pkg.name.clone());
+            if let Some(name) = dataset.iter().find(|name| **name == candidate) {
+                return Some(name.clone());
             }
         }
     }
@@ -392,6 +386,9 @@ pub fn score_package_with_allowlist(name: &str, project_allow: &[String]) -> Sca
             keyboard_typo: false,
             scope_confusion: None,
             combosquat: None,
+            affix: None,
+            separator_swap_match: None,
+            bitsquat_match: None,
             confidence: 0,
         };
     }

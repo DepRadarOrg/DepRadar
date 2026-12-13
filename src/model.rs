@@ -46,11 +46,13 @@ pub enum FindingKind {
         homoglyph_match: Option<String>,
     },
     /// OSV reports a known vulnerability affecting this exact version.
-    /// `published` is the advisory's publish date (RFC 3339), when OSV
-    /// provides one.
-    Vulnerability {
-        advisory_id: String,
-        published: Option<String>,
+    Vulnerability { advisory_id: String },
+    /// The package declares an npm install-time script (`preinstall`,
+    /// `install`, `postinstall` or `prepare`), which runs arbitrary code
+    /// during installation - a common malware delivery path.
+    InstallScript {
+        script_name: String,
+        script_command: String,
     },
     /// The pinned version was yanked from crates.io or deprecated on npm.
     /// `message` carries the registry's deprecation note when one exists.
@@ -67,7 +69,10 @@ pub enum FindingKind {
 }
 
 /// A single problem with a single dependency.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Eq is deliberately not derived: Finding::epss_score is an f64, which only
+/// implements PartialEq.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Finding {
     pub package: String,
     pub version: Option<String>,
@@ -118,9 +123,13 @@ impl fmt::Display for Finding {
                 }
                 write!(f, "{})", reasons.join("; "))
             }
-            FindingKind::Vulnerability { advisory_id, .. } => {
+            FindingKind::Vulnerability { advisory_id } => {
                 write!(f, ": known vulnerability {advisory_id}")
             }
+            FindingKind::InstallScript {
+                script_name,
+                script_command,
+            } => write!(f, ": install-time script '{script_name}': {script_command}"),
             FindingKind::Deprecated { message } => match message {
                 Some(message) => write!(f, ": deprecated ({message})"),
                 None => write!(f, ": yanked"),
@@ -146,6 +155,7 @@ impl fmt::Display for Finding {
 pub enum IssueKind {
     Typosquat,
     Vulnerability,
+    InstallScript,
     Deprecated,
     License,
     NonRegistrySource,
@@ -156,6 +166,7 @@ impl IssueKind {
         match self {
             IssueKind::Typosquat => "typosquat",
             IssueKind::Vulnerability => "vulnerability",
+            IssueKind::InstallScript => "install-script",
             IssueKind::Deprecated => "deprecated",
             IssueKind::License => "license",
             IssueKind::NonRegistrySource => "non-registry-source",
@@ -166,6 +177,7 @@ impl IssueKind {
         Some(match s {
             "typosquat" => IssueKind::Typosquat,
             "vulnerability" => IssueKind::Vulnerability,
+            "install-script" => IssueKind::InstallScript,
             "deprecated" => IssueKind::Deprecated,
             "license" => IssueKind::License,
             "non-registry-source" => IssueKind::NonRegistrySource,
@@ -234,8 +246,11 @@ impl From<&Finding> for IssueRef {
                     .map(|(name, _)| name.clone())
                     .or_else(|| homoglyph_match.clone()),
             ),
-            FindingKind::Vulnerability { advisory_id, .. } => {
+            FindingKind::Vulnerability { advisory_id } => {
                 (IssueKind::Vulnerability, Some(advisory_id.clone()))
+            }
+            FindingKind::InstallScript { script_name, .. } => {
+                (IssueKind::InstallScript, Some(script_name.clone()))
             }
             FindingKind::Deprecated { .. } => (IssueKind::Deprecated, None),
             FindingKind::License { license, .. } => (IssueKind::License, Some(license.clone())),

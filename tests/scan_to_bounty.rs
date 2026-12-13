@@ -9,7 +9,7 @@ use deprader_router::{BountyStatus, ClaimStatus, DepRaderRouter, DepRaderRouterC
 use soroban_sdk::{
     testutils::{Address as _, Ledger},
     token::{StellarAssetClient, TokenClient},
-    Address, Env, String, Symbol,
+    Address, Env, String,
 };
 
 const START: u64 = 1_000_000;
@@ -34,6 +34,9 @@ fn typosquat_finding_becomes_a_released_bounty() {
             distance_match: scan.distance_match.clone(),
             homoglyph_match: scan.homoglyph_match.clone(),
         },
+        known_exploited: false,
+        epss_score: None,
+        published: None,
     };
     let issue_ref = finding.issue_ref();
     assert_eq!(issue_ref, "npm:expresss@1.0.0#typosquat:express");
@@ -59,12 +62,14 @@ fn typosquat_finding_becomes_a_released_bounty() {
     let bounty_id = client.create_bounty(
         &creator,
         &String::from_str(&env, &issue_ref),
-        &Some(Symbol::new(&env, finding.ecosystem.as_ref_str())),
+        &Some(String::from_str(&env, finding.ecosystem.as_ref_str())),
         &Some(String::from_str(&env, &finding.package)),
         &Some(3),
         &AMOUNT,
         &token.address,
         &DEADLINE,
+        &0u32,
+        &Option::<Address>::None,
     );
 
     // The stored ref parses back to the finding we started from.

@@ -93,7 +93,7 @@ fn write_report(
 
             // Add details about the finding kind
             writeln!(out)?;
-            write_finding_details(out, finding)?;
+            write_finding_details(out, finding, advisories)?;
 
             writeln!(out)?;
         }
@@ -130,7 +130,7 @@ fn write_remediation(
     out: &mut String,
     remediation: &crate::cve::remediation::Remediation,
 ) -> std::fmt::Result {
-    match (&remediation.in_major, &remediation.next_major) {
+    match (&remediation.primary, &remediation.alternative) {
         (Some(in_major), Some(next_major)) => {
             writeln!(
                 out,
@@ -180,7 +180,11 @@ fn format_ecosystem(ecosystem: &crate::model::Ecosystem) -> &'static str {
 }
 
 /// Writes detailed information about the finding kind.
-fn write_finding_details(out: &mut String, finding: &crate::model::Finding) -> std::fmt::Result {
+fn write_finding_details(
+    out: &mut String,
+    finding: &crate::model::Finding,
+    advisories: &AdvisorySeverities,
+) -> std::fmt::Result {
     use crate::model::FindingKind;
 
     match &finding.kind {
@@ -212,13 +216,7 @@ fn write_finding_details(out: &mut String, finding: &crate::model::Finding) -> s
 
             writeln!(out, "\n**Recommendation**: Remove this dependency immediately and verify it was installed intentionally.")?;
         }
-        FindingKind::Vulnerability {
-            advisory_id,
-            known_exploited,
-            epss_score,
-            published,
-            remediation,
-        } => {
+        FindingKind::Vulnerability { advisory_id } => {
             writeln!(out, "#### Details\n")?;
             if is_malicious(finding) {
                 writeln!(
@@ -234,16 +232,16 @@ fn write_finding_details(out: &mut String, finding: &crate::model::Finding) -> s
                 "- **Reference**: [View on OSV](https://osv.dev/vulnerability/{})",
                 advisory_id
             )?;
-            if let Some(published) = published {
+            if let Some(published) = finding.published.as_deref() {
                 writeln!(out, "- **Published**: {}", published)?;
             }
-            if *known_exploited {
+            if finding.known_exploited {
                 writeln!(
                     out,
                     "- **Known exploited**: ⚠️ Listed in CISA's Known Exploited Vulnerabilities catalog"
                 )?;
             }
-            if let Some(score) = epss_score {
+            if let Some(score) = finding.epss_score {
                 writeln!(out, "- **EPSS score**: {:.2}%", score * 100.0)?;
             }
             if is_malicious(finding) {
@@ -252,10 +250,32 @@ fn write_finding_details(out: &mut String, finding: &crate::model::Finding) -> s
                     "\n**Recommendation**: Remove this dependency immediately and audit for compromise."
                 )?;
             } else {
-                write_remediation(out, remediation)?;
+                let remediation = advisories
+                    .remediation(advisory_id)
+                    .cloned()
+                    .unwrap_or_default();
+                write_remediation(out, &remediation)?;
             }
         }
-        FindingKind::Deprecated { .. } | FindingKind::License { .. } => {
+        FindingKind::InstallScript {
+            script_name,
+            script_command,
+        } => {
+            writeln!(out, "#### Details\n")?;
+            writeln!(
+                out,
+                "The package declares an install-time script, which runs arbitrary code during `npm install`.\n"
+            )?;
+            writeln!(out, "- **Hook**: `{}`", script_name)?;
+            writeln!(out, "- **Command**: `{}`", script_command)?;
+            writeln!(
+                out,
+                "\n**Recommendation**: Review the script before installing and drop the dependency if it isn't needed."
+            )?;
+        }
+        FindingKind::Deprecated { .. }
+        | FindingKind::License { .. }
+        | FindingKind::NonRegistrySource { .. } => {
             writeln!(out, "#### Details\n")?;
             writeln!(out, "{finding}")?;
         }
@@ -306,6 +326,9 @@ mod tests {
                         distance_match: Some(("express".to_string(), 1)),
                         homoglyph_match: None,
                     },
+                    known_exploited: false,
+                    epss_score: None,
+                    published: None,
                 },
                 Finding {
                     package: "lodash".to_string(),
@@ -319,14 +342,10 @@ mod tests {
                     ],
                     kind: FindingKind::Vulnerability {
                         advisory_id: "GHSA-29mw-wpgm-hmr9".to_string(),
-                        known_exploited: false,
-                        epss_score: None,
-                        published: Some("2021-05-06T00:00:00Z".to_string()),
-                        remediation: crate::cve::remediation::Remediation {
-                            in_major: Some("4.17.21".to_string()),
-                            next_major: Some("5.0.0".to_string()),
-                        },
                     },
+                    known_exploited: false,
+                    epss_score: None,
+                    published: None,
                 },
             ],
             suppressed: vec![],
@@ -338,6 +357,9 @@ mod tests {
                 vulnerabilities: 1,
                 suppressed: 0,
                 warnings: 0,
+                deprecated: 0,
+                license: 0,
+                unpinned: 0,
             },
             dependencies: vec![],
             timings: vec![],
@@ -360,11 +382,10 @@ mod tests {
                 path: vec![],
                 kind: FindingKind::Vulnerability {
                     advisory_id: "MAL-2024-1234".to_string(),
-                    known_exploited: false,
-                    epss_score: None,
-                    published: None,
-                    remediation: crate::cve::remediation::Remediation::default(),
                 },
+                known_exploited: false,
+                epss_score: None,
+                published: None,
             }],
             suppressed: vec![],
             warnings: vec![],
@@ -375,6 +396,9 @@ mod tests {
                 vulnerabilities: 1,
                 suppressed: 0,
                 warnings: 0,
+                deprecated: 0,
+                license: 0,
+                unpinned: 0,
             },
             dependencies: vec![],
             timings: vec![],
@@ -399,7 +423,15 @@ mod tests {
     #[test]
     fn remediation_shows_in_major_fix_with_next_major_alternative() {
         let report = make_test_report();
-        let output = render(&report, &AdvisorySeverities::default());
+        let mut advisories = AdvisorySeverities::default();
+        advisories.insert_remediation(
+            "GHSA-29mw-wpgm-hmr9",
+            crate::cve::remediation::Remediation {
+                primary: Some("4.17.21".to_string()),
+                alternative: Some("5.0.0".to_string()),
+            },
+        );
+        let output = render(&report, &advisories);
 
         // The in-major fix is the primary recommendation.
         assert!(output.contains("Update to `4.17.21`"));
@@ -423,14 +455,10 @@ mod tests {
                 path: vec![],
                 kind: FindingKind::Vulnerability {
                     advisory_id: "GHSA-xxxx-yyyy-zzzz".to_string(),
-                    known_exploited: false,
-                    epss_score: None,
-                    published: None,
-                    remediation: crate::cve::remediation::Remediation {
-                        in_major: None,
-                        next_major: Some("2.0.0".to_string()),
-                    },
                 },
+                known_exploited: false,
+                epss_score: None,
+                published: None,
             }],
             suppressed: vec![],
             warnings: vec![],
@@ -441,12 +469,23 @@ mod tests {
                 vulnerabilities: 1,
                 suppressed: 0,
                 warnings: 0,
+                deprecated: 0,
+                license: 0,
+                unpinned: 0,
             },
             dependencies: vec![],
             timings: vec![],
         };
 
-        let output = render(&report, &AdvisorySeverities::default());
+        let mut advisories = AdvisorySeverities::default();
+        advisories.insert_remediation(
+            "GHSA-xxxx-yyyy-zzzz",
+            crate::cve::remediation::Remediation {
+                primary: None,
+                alternative: Some("2.0.0".to_string()),
+            },
+        );
+        let output = render(&report, &advisories);
         assert!(output.contains("Update to `2.0.0`"));
         assert!(output.contains("requires a major version upgrade"));
         assert!(!output.contains("Alternative:"));

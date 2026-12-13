@@ -150,7 +150,7 @@ impl IgnoreEntry {
 }
 
 /// A finding that an ignore entry suppressed, with the entry's justification.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Suppressed {
     pub finding: Finding,
     pub reason: String,
@@ -158,7 +158,7 @@ pub struct Suppressed {
 }
 
 /// The result of [`IgnoreFile::apply`].
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Applied {
     /// Findings no active entry matched.
     pub kept: Vec<Finding>,
@@ -466,6 +466,9 @@ mod tests {
             kind: FindingKind::Vulnerability {
                 advisory_id: advisory_id.to_string(),
             },
+            known_exploited: false,
+            epss_score: None,
+            published: None,
         }
     }
 

@@ -43,6 +43,7 @@ pub fn parse_go_sum(contents: &str) -> Result<Vec<Dependency>, ParseError> {
                 direct: false,
                 dev: false,
                 path: Vec::new(),
+                source: None,
             });
         }
     }

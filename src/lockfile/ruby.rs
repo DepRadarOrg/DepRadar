@@ -66,6 +66,7 @@ pub fn parse_gemfile_lock(contents: &str) -> Result<Vec<Dependency>, ParseError>
             ecosystem: Ecosystem::RubyGems,
             dev: false,
             path: Vec::new(),
+            source: None,
         })
         .collect())
 }

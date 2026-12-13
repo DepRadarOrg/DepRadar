@@ -57,6 +57,11 @@ pub fn epss_cache_dir() -> Option<PathBuf> {
     Some(cache_root()?.join("epss"))
 }
 
+/// The CISA KEV cache directory: `<cache root>/kev`.
+pub fn kev_cache_dir() -> Option<PathBuf> {
+    Some(cache_root()?.join("kev"))
+}
+
 /// Counts the regular files directly inside `dir` and sums their sizes.
 /// A missing directory reports zero entries and zero bytes.
 pub fn dir_stats(dir: &Path) -> (usize, u64) {
@@ -76,11 +81,17 @@ pub fn dir_stats(dir: &Path) -> (usize, u64) {
 }
 
 /// Reports the path, entry count and total size of the cache rooted at
-/// `root` (both the OSV and EPSS subdirectories).
+/// `root`.
+///
+/// Files directly inside `root` count too, because `$DEPRADAR_CACHE_DIR` is
+/// often pointed at one cache directory rather than at the shared parent.
 pub fn cache_info(root: &Path) -> CacheInfo {
     let mut entries = 0usize;
     let mut size_bytes = 0u64;
-    for sub in ["osv", "epss"] {
+    let (e, s) = dir_stats(root);
+    entries += e;
+    size_bytes += s;
+    for sub in ["osv", "epss", "kev"] {
         let (e, s) = dir_stats(&root.join(sub));
         entries += e;
         size_bytes += s;

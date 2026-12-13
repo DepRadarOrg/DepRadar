@@ -12,6 +12,23 @@ use serde::{Deserialize, Serialize};
 /// Default EPSS API endpoint.
 pub const DEFAULT_EPSS_API: &str = "https://api.first.org/data/v1/epss";
 
+/// Environment variable overriding the EPSS API endpoint, e.g. to point at a
+/// mock server in integration tests.
+pub const EPSS_BASE_URL_ENV: &str = "DEPRADAR_EPSS_BASE_URL";
+
+/// The EPSS endpoint in effect.
+///
+/// [`EPSS_BASE_URL_ENV`] is a *base* URL (a mock server root in tests), so the
+/// API path is appended to it; the public API is used when it is unset.
+pub fn api_url() -> String {
+    match std::env::var(EPSS_BASE_URL_ENV) {
+        Ok(url) if !url.trim().is_empty() => {
+            format!("{}/data/v1/epss", url.trim_end_matches('/'))
+        }
+        _ => DEFAULT_EPSS_API.to_string(),
+    }
+}
+
 /// Default cache TTL for EPSS scores (24 hours).
 pub const DEFAULT_EPSS_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -67,7 +84,7 @@ impl EpssClient {
     /// OSV cache directory).
     pub fn new(cache_dir: impl Into<PathBuf>) -> Self {
         Self {
-            api_url: DEFAULT_EPSS_API.to_string(),
+            api_url: api_url(),
             cache_dir: cache_dir.into(),
             ttl: DEFAULT_EPSS_TTL,
         }
@@ -231,6 +248,22 @@ impl EpssClient {
                     .unwrap_or(std::cmp::Ordering::Equal)
             })
     }
+}
+
+/// EPSS scores for `cve_ids`, keyed by CVE, using the default cache.
+///
+/// Best-effort: a platform with no cache directory, or an API that can't be
+/// reached, yields an empty map rather than an error, so callers can enrich
+/// findings without making the scan fail.
+pub fn scores_for(cve_ids: &[String]) -> std::collections::HashMap<String, f64> {
+    let Some(dir) = super::cache::epss_cache_dir() else {
+        return std::collections::HashMap::new();
+    };
+    EpssClient::new(dir)
+        .fetch_scores(cve_ids)
+        .into_iter()
+        .map(|(cve, score)| (cve, score.epss))
+        .collect()
 }
 
 /// Convenience function to look up the EPSS score for a vulnerability's CVE

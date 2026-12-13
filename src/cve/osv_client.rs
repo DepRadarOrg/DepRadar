@@ -12,12 +12,8 @@ use std::time::{Duration, SystemTime};
 use serde::{Deserialize, Serialize};
 
 use super::cache::OsvCache;
-use super::offline_db::OfflineDb;
 
 const OSV_BASE_URL: &str = "https://api.osv.dev";
-#[cfg(feature = "async")]
-const OSV_QUERY_URL: &str = "https://api.osv.dev/v1/query";
-const OSV_QUERYBATCH_URL: &str = "https://api.osv.dev/v1/querybatch";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_RETRIES: u32 = 3;
 const BACKOFF_BASE: Duration = Duration::from_millis(500);
@@ -217,11 +213,70 @@ impl OsvVulnerability {
     /// Returns `None` when the field is absent or isn't a valid RFC 3339
     /// timestamp.
     pub fn published_at(&self) -> Option<SystemTime> {
-        self.published
-            .as_deref()
-            .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
-            .map(SystemTime::from)
+        self.published.as_deref().and_then(parse_rfc3339)
     }
+}
+
+/// Parses an RFC 3339 timestamp (e.g. `2020-06-01T00:00:00Z`) into a
+/// [`SystemTime`].
+///
+/// Fractional seconds are truncated and a numeric UTC offset (`+02:00`) is
+/// applied; anything malformed yields `None`. OSV dates are the only input,
+/// so the parser deliberately covers just the RFC 3339 date-time grammar
+/// instead of pulling in a date/time crate.
+pub fn parse_rfc3339(raw: &str) -> Option<SystemTime> {
+    let raw = raw.trim();
+    let (date, rest) = raw.split_once(['T', 't'])?;
+    let mut date_parts = date.split('-');
+    let year: i64 = date_parts.next()?.parse().ok()?;
+    let month: u32 = date_parts.next()?.parse().ok()?;
+    let day: u32 = date_parts.next()?.parse().ok()?;
+    if date_parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+
+    let (time, offset_secs) = match rest.rfind(['Z', 'z']) {
+        Some(_) => (rest.trim_end_matches(['Z', 'z']), 0i64),
+        None => {
+            let sign_at = rest.rfind(['+', '-'])?;
+            let (time, offset) = rest.split_at(sign_at);
+            let sign = if offset.starts_with('-') { -1 } else { 1 };
+            let mut offset_parts = offset[1..].split(':');
+            let hours: i64 = offset_parts.next()?.parse().ok()?;
+            let minutes: i64 = offset_parts.next().unwrap_or("0").parse().ok()?;
+            (time, sign * (hours * 3600 + minutes * 60))
+        }
+    };
+
+    let time = time.split('.').next()?;
+    let mut time_parts = time.split(':');
+    let hour: i64 = time_parts.next()?.parse().ok()?;
+    let minute: i64 = time_parts.next()?.parse().ok()?;
+    let second: i64 = time_parts.next().unwrap_or("0").parse().ok()?;
+    if time_parts.next().is_some() || hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+
+    let seconds = days_from_civil(year, month, day) * 86_400 + hour * 3_600 + minute * 60 + second
+        - offset_secs;
+    let magnitude = std::time::Duration::from_secs(seconds.unsigned_abs());
+    Some(if seconds >= 0 {
+        SystemTime::UNIX_EPOCH + magnitude
+    } else {
+        SystemTime::UNIX_EPOCH.checked_sub(magnitude)?
+    })
+}
+
+/// Days since 1970-01-01 for a proleptic Gregorian date
+/// (Howard Hinnant's `days_from_civil`).
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let year_of_era = year - era * 400;
+    let shifted_month = i64::from(if month > 2 { month - 3 } else { month + 9 });
+    let day_of_year = (153 * shifted_month + 2) / 5 + i64::from(day) - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
 }
 
 /// Response body of `POST /v1/query`: the list of vulnerabilities matching
@@ -250,8 +305,6 @@ pub enum OsvClientError {
     Decode(reqwest::Error),
     /// A batch response didn't have exactly one result per query.
     BatchSizeMismatch { expected: usize, got: usize },
-    /// The local offline database couldn't be read or queried.
-    OfflineDb(super::offline_db::OfflineDbError),
 }
 
 impl std::fmt::Display for OsvClientError {
@@ -273,7 +326,6 @@ impl std::fmt::Display for OsvClientError {
                 f,
                 "OSV batch response had {got} results for {expected} queries"
             ),
-            OsvClientError::OfflineDb(err) => write!(f, "offline OSV database error: {err}"),
         }
     }
 }
@@ -282,7 +334,6 @@ impl std::error::Error for OsvClientError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             OsvClientError::Request(err) | OsvClientError::Decode(err) => Some(err),
-            OsvClientError::OfflineDb(err) => Some(err),
             OsvClientError::RateLimited { .. }
             | OsvClientError::NotFound
             | OsvClientError::UnexpectedStatus(_)
@@ -293,20 +344,18 @@ impl std::error::Error for OsvClientError {
 
 /// Client for `POST /v1/query` with a request timeout, retries on 429/5xx
 /// (exponential backoff with jitter) and an optional on-disk response cache.
-///
-/// When an [`OfflineDb`] is attached via [`OsvClient::with_offline_db`],
-/// queries are answered from the local index instead of the network.
 pub struct OsvClient {
     http: reqwest::blocking::Client,
     base_url: String,
     backoff_base: Duration,
     cache: Option<OsvCache>,
-    offline_db: Option<OfflineDb>,
 }
 
 impl Default for OsvClient {
     fn default() -> Self {
-        Self::with_base_url(OSV_BASE_URL)
+        // Honour `DEPRADAR_OSV_BASE_URL`, so pointing a scan at a mock server
+        // covers every request the client makes.
+        Self::with_base_url(&base_url())
     }
 }
 
@@ -327,7 +376,6 @@ impl OsvClient {
             base_url: base_url.trim_end_matches('/').to_string(),
             backoff_base: BACKOFF_BASE,
             cache: None,
-            offline_db: None,
         }
     }
 
@@ -335,21 +383,6 @@ impl OsvClient {
     pub fn with_cache(mut self, cache: OsvCache) -> Self {
         self.cache = Some(cache);
         self
-    }
-
-    /// Answers queries from the local OSV index instead of the network.
-    ///
-    /// Once attached, [`OsvClient::query`] never makes an HTTP request; a
-    /// missing or unreadable index surfaces as
-    /// [`OsvClientError::OfflineDb`].
-    pub fn with_offline_db(mut self, db: OfflineDb) -> Self {
-        self.offline_db = Some(db);
-        self
-    }
-
-    /// A client that answers every query from the local OSV index at `db`.
-    pub fn offline(db: OfflineDb) -> Self {
-        Self::default().with_offline_db(db)
     }
 
     /// Overrides the initial retry delay (the delay doubles per retry).
@@ -371,12 +404,6 @@ impl OsvClient {
         ecosystem: Ecosystem,
         version: &str,
     ) -> Result<OsvQueryResponse, OsvClientError> {
-        if let Some(db) = &self.offline_db {
-            return db
-                .query(package_name, ecosystem, version)
-                .map_err(OsvClientError::OfflineDb);
-        }
-
         if let Some(hit) = self
             .cache
             .as_ref()
@@ -565,7 +592,7 @@ impl BatchQuery for (&str, Ecosystem, &str) {
 pub fn query_osv_batch<Q: BatchQuery>(
     queries: &[Q],
 ) -> Result<Vec<OsvBatchResult>, OsvClientError> {
-    query_osv_batch_at(OSV_QUERYBATCH_URL, queries)
+    query_osv_batch_at(&format!("{}/v1/querybatch", base_url()), queries)
 }
 
 fn query_osv_batch_at<Q: BatchQuery>(
@@ -659,7 +686,7 @@ async fn query_with_client(
     };
 
     let response = client
-        .post(OSV_QUERY_URL)
+        .post(format!("{}/v1/query", base_url()))
         .json(&request_body)
         .send()
         .await

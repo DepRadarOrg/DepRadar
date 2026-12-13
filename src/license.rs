@@ -93,6 +93,9 @@ impl LicensePolicy {
                 license: license.to_string(),
                 allowed,
             },
+            known_exploited: false,
+            epss_score: None,
+            published: None,
         })
     }
 }

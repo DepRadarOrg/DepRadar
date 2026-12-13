@@ -41,6 +41,7 @@ pub fn parse_gradle_lockfile(contents: &str) -> Result<Vec<Dependency>, ParseErr
             direct: false,
             dev,
             path: Vec::new(),
+            source: None,
         });
     }
     Ok(deps)

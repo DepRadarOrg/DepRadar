@@ -12,6 +12,7 @@
 //! the level definitions live in `docs/severity.md`.
 
 pub mod binaries;
+pub mod detectors;
 pub mod diff;
 pub mod network;
 pub mod obfuscation;

@@ -141,6 +141,69 @@ impl From<std::io::Error> for TarballError {
     }
 }
 
+/// Environment variable overriding the npm registry base URL.
+pub const NPM_REGISTRY_URL_ENV: &str = "DEPRADAR_NPM_REGISTRY_URL";
+
+/// Registry used when [`NPM_REGISTRY_URL_ENV`] is unset.
+pub const DEFAULT_NPM_REGISTRY_URL: &str = "https://registry.npmjs.org";
+
+/// Upper bound on a packument body: the biggest ones are a few megabytes.
+const PACKUMENT_MAX_BYTES: u64 = 16 * 1024 * 1024;
+
+/// The npm registry base URL in effect, without a trailing slash.
+fn registry_url() -> String {
+    match std::env::var(NPM_REGISTRY_URL_ENV) {
+        Ok(url) if !url.trim().is_empty() => url.trim_end_matches('/').to_string(),
+        _ => DEFAULT_NPM_REGISTRY_URL.to_string(),
+    }
+}
+
+/// The `dist` of one version in a packument.
+#[derive(Debug, Deserialize)]
+struct PackumentVersion {
+    dist: Option<NpmDist>,
+}
+
+/// The part of an npm packument [`download_and_extract`] needs.
+#[derive(Debug, Deserialize)]
+struct Packument {
+    #[serde(default)]
+    versions: std::collections::HashMap<String, PackumentVersion>,
+}
+
+/// Downloads and unpacks the tarball for `name` at `version`.
+///
+/// The tarball URL comes from the npm packument, so the registry can be
+/// redirected with [`NPM_REGISTRY_URL_ENV`] (the integration tests point it at
+/// a mock server). When the packument doesn't list a `dist.tarball` the
+/// conventional `<registry>/<name>/-/<name>-<version>.tgz` path is used.
+///
+/// The tarball is unpacked through [`unpack_tarball`], so the same size, path
+/// and entry-type limits apply.
+pub fn download_and_extract(name: &str, version: &str) -> Result<Vec<PackageFile>, TarballError> {
+    let registry = registry_url();
+    let packument_url = format!("{registry}/{name}");
+    let body = download_tarball_with(&PoliteClient::default(), &packument_url, PACKUMENT_MAX_BYTES)?;
+    let packument: Packument = serde_json::from_slice(&body).map_err(|err| {
+        TarballError::Http(format!("invalid packument for {name}: {err}"))
+    })?;
+
+    let registered = packument
+        .versions
+        .get(version)
+        .and_then(|entry| entry.dist.as_ref())
+        .map(|dist| dist.tarball.clone());
+    let tarball_url = match registered {
+        Some(url) => url,
+        None => {
+            let short = name.rsplit('/').next().unwrap_or(name);
+            format!("{registry}/{name}/-/{short}-{version}.tgz")
+        }
+    };
+
+    unpack_tarball(&download_tarball(&tarball_url)?)
+}
+
 /// One regular file unpacked from a tarball.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackageFile {

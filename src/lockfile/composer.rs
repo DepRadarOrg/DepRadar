@@ -41,6 +41,7 @@ pub fn parse_composer_lock(contents: &str) -> Result<Vec<Dependency>, ParseError
             direct: false,
             dev,
             path: Vec::new(),
+            source: None,
         })
         .collect())
 }

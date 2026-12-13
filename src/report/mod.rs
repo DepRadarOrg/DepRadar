@@ -13,9 +13,8 @@ use std::collections::HashMap;
 
 pub use crate::cve::severity::Severity;
 
-use crate::cve::epss::EpssClient;
-use crate::cve::kev::KevCatalog;
 use crate::cve::osv_client::get_vulnerability;
+use crate::cve::remediation::{remediation_for, Remediation};
 use crate::cve::severity::assess;
 use crate::model::{Finding, FindingKind};
 
@@ -54,6 +53,8 @@ pub fn label(severity: Severity) -> &'static str {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AdvisorySeverities {
     levels: HashMap<String, Severity>,
+    published: HashMap<String, String>,
+    remediations: HashMap<String, Remediation>,
 }
 
 impl AdvisorySeverities {
@@ -72,13 +73,24 @@ impl AdvisorySeverities {
                 continue;
             }
             match get_vulnerability(advisory_id) {
-                Ok(vuln) => match assess(&vuln) {
-                    Some(score) => severities.insert(advisory_id, score.level),
-                    None => warnings.push(format!(
-                        "{advisory_id} has no severity data; rated {}",
-                        label(UNRATED_ADVISORY)
-                    )),
-                },
+                Ok(vuln) => {
+                    match assess(&vuln) {
+                        Some(score) => severities.insert(advisory_id, score.level),
+                        None => warnings.push(format!(
+                            "{advisory_id} has no severity data; rated {}",
+                            label(UNRATED_ADVISORY)
+                        )),
+                    }
+                    if let Some(published) = &vuln.published {
+                        severities.published.insert(advisory_id.clone(), published.clone());
+                    }
+                    if let Some(version) = &finding.version {
+                        severities.remediations.insert(
+                            advisory_id.clone(),
+                            remediation_for(&vuln, &finding.package, version),
+                        );
+                    }
+                }
                 Err(err) => warnings.push(format!(
                     "couldn't fetch {advisory_id} to rate it ({err}); rated {}",
                     label(UNRATED_ADVISORY)
@@ -95,49 +107,36 @@ impl AdvisorySeverities {
     pub fn get(&self, advisory_id: &str) -> Option<Severity> {
         self.levels.get(advisory_id).copied()
     }
+
+    /// Records an upgrade recommendation for `advisory_id`.
+    ///
+    /// Output formats call this to render a fix suggestion; [`Self::fetch`]
+    /// does it for every advisory it fetched.
+    pub fn insert_remediation(&mut self, advisory_id: &str, remediation: Remediation) {
+        self.remediations.insert(advisory_id.to_string(), remediation);
+    }
+
+    /// The advisory's publish timestamp (RFC 3339), when OSV reported one.
+    pub fn published(&self, advisory_id: &str) -> Option<&str> {
+        self.published.get(advisory_id).map(String::as_str)
+    }
+
+    /// The upgrade recommendation computed from the advisory's fixed
+    /// versions, when the advisory was fetched with a scanned version.
+    pub fn remediation(&self, advisory_id: &str) -> Option<&Remediation> {
+        self.remediations.get(advisory_id)
+    }
 }
 
-/// Marks vulnerability findings that appear in CISA's Known Exploited
-/// Vulnerabilities catalog (`known_exploited`) and attaches their FIRST EPSS
-/// exploit-probability score (`epss_score`).
+/// Whether `finding` describes a package OSV knows to be malware.
 ///
-/// Both lookups are optional: pass `None` for either to skip it, which keeps
-/// enrichment offline-safe. A finding is matched through any of its CVE
-/// aliases; findings without CVE aliases are left untouched.
-pub fn enrich_findings(
-    findings: &mut [Finding],
-    kev: Option<&KevCatalog>,
-    epss: Option<&EpssClient>,
-) {
-    for finding in findings.iter_mut() {
-        let FindingKind::Vulnerability { aliases, .. } = &finding.kind else {
-            continue;
-        };
-        let cves: Vec<&str> = aliases
-            .iter()
-            .map(String::as_str)
-            .filter(|alias| alias.starts_with("CVE-"))
-            .collect();
-        if cves.is_empty() {
-            continue;
-        }
-        if let Some(catalog) = kev {
-            if cves.iter().any(|cve| catalog.contains(cve)) {
-                finding.known_exploited = true;
-            }
-        }
-        if let Some(client) = epss {
-            let best = cves
-                .iter()
-                .filter_map(|cve| client.score(cve))
-                .fold(None, |acc: Option<f64>, score| {
-                    Some(acc.map_or(score, |a| a.max(score)))
-                });
-            if best.is_some() {
-                finding.epss_score = best;
-            }
-        }
-    }
+/// Only vulnerability findings can carry a `MAL-` advisory, so every other
+/// kind is never malicious.
+pub fn is_malicious(finding: &Finding) -> bool {
+    matches!(
+        &finding.kind,
+        FindingKind::Vulnerability { advisory_id } if is_malicious_advisory(advisory_id)
+    )
 }
 
 /// How serious `finding` is.
@@ -157,6 +156,9 @@ pub fn severity_of(finding: &Finding, advisories: &AdvisorySeverities) -> Severi
         } => Severity::Critical,
         FindingKind::Typosquat { .. } => Severity::High,
         FindingKind::Deprecated { .. } | FindingKind::License { .. } => Severity::Low,
+        // An install script is not proof of malice - many packages compile
+        // native code - but it is the highest-risk surface in an npm package.
+        FindingKind::InstallScript { .. } => Severity::Medium,
         FindingKind::Vulnerability { advisory_id } => {
             if is_malicious_advisory(advisory_id) {
                 Severity::Critical
@@ -196,6 +198,7 @@ mod tests {
             kind,
             known_exploited: false,
             epss_score: None,
+            published: None,
         }
     }
 
@@ -220,11 +223,9 @@ mod tests {
         advisories.insert("GHSA-low", Severity::Low);
         let rated = finding(FindingKind::Vulnerability {
             advisory_id: "GHSA-low".to_string(),
-            aliases: Vec::new(),
         });
         let unrated = finding(FindingKind::Vulnerability {
             advisory_id: "GHSA-unknown".to_string(),
-            aliases: Vec::new(),
         });
         assert_eq!(severity_of(&rated, &advisories), Severity::Low);
         assert_eq!(severity_of(&unrated, &advisories), UNRATED_ADVISORY);
@@ -237,11 +238,9 @@ mod tests {
         advisories.insert("MAL-2024-1", Severity::Low);
         let malicious = finding(FindingKind::Vulnerability {
             advisory_id: "MAL-2024-1".to_string(),
-            aliases: Vec::new(),
         });
         let unrated_malicious = finding(FindingKind::Vulnerability {
             advisory_id: "MAL-2024-2".to_string(),
-            aliases: Vec::new(),
         });
         assert_eq!(severity_of(&malicious, &advisories), Severity::Critical);
         assert_eq!(
@@ -257,7 +256,6 @@ mod tests {
         let advisories = AdvisorySeverities::default();
         let vuln = finding(FindingKind::Vulnerability {
             advisory_id: "GHSA-unknown".to_string(),
-            aliases: Vec::new(),
         });
         let typosquat = finding(FindingKind::Typosquat {
             distance_match: Some(("react".to_string(), 1)),
@@ -270,39 +268,4 @@ mod tests {
         assert_eq!(severity_of(&vuln, &advisories), UNRATED_ADVISORY);
     }
 
-    #[test]
-    fn enrich_marks_known_exploited_and_epss() {
-        let mut kev = KevCatalog::default();
-        kev.insert("CVE-2024-0001");
-        let mut epss = EpssClient::default();
-        epss.insert("CVE-2024-0001", 0.42);
-
-        let mut findings = vec![
-            finding(FindingKind::Vulnerability {
-                advisory_id: "GHSA-kev".to_string(),
-                aliases: vec!["CVE-2024-0001".to_string()],
-            }),
-            finding(FindingKind::Vulnerability {
-                advisory_id: "GHSA-clean".to_string(),
-                aliases: vec!["CVE-2024-9999".to_string()],
-            }),
-        ];
-        enrich_findings(&mut findings, Some(&kev), Some(&epss));
-
-        assert!(findings[0].known_exploited);
-        assert_eq!(findings[0].epss_score, Some(0.42));
-        assert!(!findings[1].known_exploited);
-        assert_eq!(findings[1].epss_score, None);
-    }
-
-    #[test]
-    fn enrich_is_offline_safe() {
-        let mut findings = vec![finding(FindingKind::Vulnerability {
-            advisory_id: "GHSA-kev".to_string(),
-            aliases: vec!["CVE-2024-0001".to_string()],
-        })];
-        enrich_findings(&mut findings, None, None);
-        assert!(!findings[0].known_exploited);
-        assert_eq!(findings[0].epss_score, None);
-    }
 }

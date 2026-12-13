@@ -31,7 +31,7 @@ struct Rule {
     default_severity: Severity,
 }
 
-const RULES: [Rule; 5] = [
+const RULES: [Rule; 6] = [
     Rule {
         id: "typosquat",
         name: "Typosquat",
@@ -71,6 +71,15 @@ const RULES: [Rule; 5] = [
         full: "The package license is outside the configured policy.",
         default_severity: Severity::Low,
     },
+    Rule {
+        id: "install-script",
+        name: "InstallScript",
+        short: "Dependency runs code at install time",
+        full: "The package declares a preinstall, install, postinstall or prepare script, \
+               which npm runs with the installing user's privileges. Install scripts are \
+               the usual delivery path for npm malware.",
+        default_severity: Severity::Medium,
+    },
 ];
 
 fn rule_index(kind: &FindingKind) -> usize {
@@ -80,6 +89,7 @@ fn rule_index(kind: &FindingKind) -> usize {
         FindingKind::NonRegistrySource { .. } => 2,
         FindingKind::Deprecated { .. } => 3,
         FindingKind::License { .. } => 4,
+        FindingKind::InstallScript { .. } => 5,
     }
 }
 
@@ -160,7 +170,7 @@ fn result(
         .and_then(|contents| line_of(contents, &finding.package))
         .unwrap_or(1);
     let advisory = match &finding.kind {
-        FindingKind::Vulnerability { advisory_id, .. } => advisory_id.as_str(),
+        FindingKind::Vulnerability { advisory_id } => advisory_id.as_str(),
         _ => "",
     };
     let malicious = is_malicious(finding);
@@ -189,29 +199,30 @@ fn result(
     properties.insert("malicious".into(), json!(malicious));
     properties.insert("tags".into(), json!(tags));
     let mut message = format!("[{}] {finding}", label(severity));
-    if let FindingKind::Vulnerability {
-        known_exploited,
-        epss_score,
-        ..
-    } = &finding.kind
-    {
-        if let Some(known_exploited) = known_exploited {
-            properties.insert("known_exploited".into(), json!(known_exploited));
+    if matches!(&finding.kind, FindingKind::Vulnerability { .. }) {
+        if finding.known_exploited {
+            properties.insert("known_exploited".into(), json!(true));
         }
-        if let Some(epss_score) = epss_score {
+        if let Some(epss_score) = finding.epss_score {
             properties.insert("epss_score".into(), json!(epss_score));
         }
-        if let Some(published) = advisories.published(advisory) {
+        if let Some(published) = finding
+            .published
+            .as_deref()
+            .or_else(|| advisories.published(advisory))
+        {
             properties.insert("published".into(), json!(published));
         }
         if let Some(remediation) = advisories.remediation(advisory) {
-            if let Some(fix) = &remediation.in_major {
+            if let Some(fix) = &remediation.primary {
                 properties.insert("fixed_version".into(), json!(fix));
             }
-            if let Some(alternative) = &remediation.major_upgrade {
+            if let Some(alternative) = &remediation.alternative {
                 properties.insert("major_upgrade".into(), json!(alternative));
             }
-            message.push_str(&format!(" ({remediation})"));
+            if let Some(suggested) = remediation.suggested() {
+                message.push_str(&format!(" (upgrade to {suggested})"));
+            }
         }
     }
 
@@ -260,6 +271,8 @@ fn line_of(contents: &str, package: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Ecosystem;
+    use crate::pipeline::Summary;
 
     #[test]
     fn finds_the_line_naming_a_package() {
@@ -280,26 +293,39 @@ mod tests {
         assert_eq!(level(Severity::Low), "note");
     }
 
-    #[test]
-    fn renders_malicious_advisory_as_critical_error() {
-        use crate::model::{Ecosystem, Finding};
-        use std::path::PathBuf;
-
-        let finding = Finding {
-            kind: FindingKind::Vulnerability {
-                advisory_id: "MAL-2024-1234".to_string(),
-                known_exploited: None,
-                epss_score: None,
-            },
-            ecosystem: Ecosystem::Npm,
+    fn test_finding(kind: FindingKind) -> Finding {
+        Finding {
             package: "evil-pkg".to_string(),
             version: Some("1.0.0".to_string()),
+            ecosystem: Ecosystem::Npm,
             direct: true,
-        };
-        let report = Report {
-            path: PathBuf::from("package-lock.json"),
+            path: Vec::new(),
+            kind,
+            known_exploited: false,
+            epss_score: None,
+            published: None,
+        }
+    }
+
+    fn test_report(finding: Finding) -> Report {
+        Report {
+            path: std::path::PathBuf::from("package-lock.json"),
+            ecosystem: Ecosystem::Npm,
             findings: vec![finding],
-        };
+            suppressed: Vec::new(),
+            warnings: Vec::new(),
+            dependencies: Vec::new(),
+            timings: Vec::new(),
+            summary: Summary::default(),
+        }
+    }
+
+    #[test]
+    fn renders_malicious_advisory_as_critical_error() {
+        let finding = test_finding(FindingKind::Vulnerability {
+            advisory_id: "MAL-2024-1234".to_string(),
+        });
+        let report = test_report(finding);
         let sarif = to_sarif(&report, &AdvisorySeverities::default(), None);
         let result = &sarif["runs"][0]["results"][0];
         assert_eq!(result["level"], "error");
@@ -314,36 +340,20 @@ mod tests {
 
     #[test]
     fn emits_known_exploited_and_epss_properties() {
-        use crate::model::{Ecosystem, Finding};
-
-        let finding = Finding {
-            kind: FindingKind::Vulnerability {
-                advisory_id: "GHSA-xxxx".into(),
-                known_exploited: Some(true),
-                epss_score: Some(0.42),
-            },
-            ecosystem: Ecosystem::Npm,
-            package: "left-pad".into(),
-            version: Some("1.0.0".into()),
-            direct: true,
-        };
+        let mut finding = test_finding(FindingKind::Vulnerability {
+            advisory_id: "GHSA-xxxx".to_string(),
+        });
+        finding.known_exploited = true;
+        finding.epss_score = Some(0.42);
         let advisories = AdvisorySeverities::default();
         let value = result(&finding, &advisories, "package-lock.json", None);
         let properties = &value["properties"];
         assert_eq!(properties["known_exploited"], json!(true));
         assert_eq!(properties["epss_score"], json!(0.42));
 
-        let plain = Finding {
-            kind: FindingKind::Vulnerability {
-                advisory_id: "GHSA-yyyy".into(),
-                known_exploited: None,
-                epss_score: None,
-            },
-            ecosystem: Ecosystem::Npm,
-            package: "left-pad".into(),
-            version: Some("1.0.0".into()),
-            direct: true,
-        };
+        let plain = test_finding(FindingKind::Vulnerability {
+            advisory_id: "GHSA-yyyy".to_string(),
+        });
         let value = result(&plain, &advisories, "package-lock.json", None);
         assert!(value["properties"].get("known_exploited").is_none());
         assert!(value["properties"].get("epss_score").is_none());

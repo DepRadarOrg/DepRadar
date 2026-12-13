@@ -32,8 +32,6 @@ Examples:
   depradar scan .                        Scan every lockfile in a directory or monorepo
   depradar scan . --offline              Typosquat checks only, no OSV lookup
   depradar scan . --deep                 Also run behavioral checks on each dependency
-  depradar db update                     Download and index the OSV dumps locally
-  depradar scan . --offline-db           Scan using the local OSV database
   depradar explain GHSA-xxxx-xxxx-xxxx   Show details for one advisory
   depradar --format json scan . | jq     Machine-readable output for CI
   depradar watch --registry npm          Watch the npm registry and score new packages
@@ -101,11 +99,6 @@ enum Command {
         /// The package name to check, e.g. `expresss`
         package: String,
     },
-    /// Manage the local OSV database used by `scan --offline-db`
-    Db {
-        #[command(subcommand)]
-        command: DbCommand,
-    },
     /// Scan a lockfile, or every lockfile under a directory
     Scan {
         /// A lockfile (package-lock.json, npm-shrinkwrap.json,
@@ -118,10 +111,6 @@ enum Command {
         /// and inspects install scripts and obfuscation)
         #[arg(long)]
         deep: bool,
-        /// Use the local OSV database (see `depradar db update`) instead of
-        /// calling osv.dev. Implies no network access for vulnerability data.
-        #[arg(long)]
-        offline_db: bool,
         /// Glob patterns for paths to skip (may be repeated). Overrides
         /// `exclude` in `depradar.toml`.
         #[arg(long = "exclude", value_name = "GLOB")]
@@ -172,21 +161,6 @@ enum CacheAction {
     Clear,
 }
 
-/// Subcommands for managing the local OSV database.
-#[derive(Debug, Subcommand)]
-enum DbCommand {
-    /// Download and index the OSV ecosystem dumps into the local database
-    Update {
-        /// Directory to store the local database in. Defaults to
-        /// `$DEPRADAR_DB_DIR`, or the platform data directory.
-        #[arg(long, value_name = "DIR")]
-        dir: Option<PathBuf>,
-        /// Restrict the download to these ecosystems (may be repeated).
-        /// Defaults to every supported ecosystem.
-        #[arg(long = "ecosystem", value_name = "ECOSYSTEM")]
-        ecosystems: Vec<String>,
-    },
-}
 
 /// Package registry to watch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -356,14 +330,10 @@ fn main() -> ExitCode {
         }
         Command::RepoBounty(args) => repo_result(repo_commands::bounty(args)),
         Command::Name { package } => run_name(&package, cli.format.unwrap_or(Format::Text)),
-        Command::Db { command } => match command {
-            DbCommand::Update { dir, ecosystems } => run_db_update(dir, &ecosystems),
-        },
         Command::Scan {
             path,
             offline,
             deep,
-            offline_db,
             exclude,
             ecosystems,
             changed_since,
@@ -379,7 +349,6 @@ fn main() -> ExitCode {
                 &path,
                 offline,
                 deep,
-                offline_db,
                 cli.quiet,
                 changed_since.as_deref(),
                 &config.exclude,
@@ -396,6 +365,7 @@ fn main() -> ExitCode {
                         ExitCode::FAILURE
                     } else {
                         ExitCode::SUCCESS
+                    }
                 }
                 Err(message) => {
                     eprintln!("error: {message}");
@@ -431,17 +401,15 @@ fn run_cache(action: CacheAction, format: Format) -> ExitCode {
 
     match action {
         CacheAction::Info => {
-            let info = match cache::cache_info() {
-                Ok(info) => info,
-                Err(err) => {
-                    let message = err.to_string();
-                    eprintln!("error: {message}");
-                    if format == Format::Json {
-                        print_json(&json!({ "error": message }));
-                    }
-                    return ExitCode::from(2);
+            let Some(root) = cache::cache_root() else {
+                let message = "no cache directory on this platform";
+                eprintln!("error: {message}");
+                if format == Format::Json {
+                    print_json(&json!({ "error": message }));
                 }
+                return ExitCode::from(2);
             };
+            let info = cache::cache_info(&root);
             match format {
                 Format::Text => {
                     println!("Cache path: {}", info.path.display());
@@ -456,22 +424,40 @@ fn run_cache(action: CacheAction, format: Format) -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        CacheAction::Clear => match cache::clear_cache() {
-            Ok(path) => {
-                match format {
-                    Format::Text => println!("Cleared cache at {}", path.display()),
-                    Format::Json => print_json(&json!({ "cleared": path })),
-                }
-                ExitCode::SUCCESS
-            }
-            Err(err) => {
-                let message = err.to_string();
+        CacheAction::Clear => match cache::cache_root() {
+            None => {
+                let message = "no cache directory on this platform";
                 eprintln!("error: {message}");
                 if format == Format::Json {
                     print_json(&json!({ "error": message }));
                 }
                 ExitCode::from(2)
             }
+            Some(root) => match cache::clear_cache(&root) {
+                Ok(cleared) => {
+                    match format {
+                        Format::Text => {
+                            if cleared {
+                                println!("Cleared cache at {}", root.display());
+                            } else {
+                                println!("No cache to clear at {}", root.display());
+                            }
+                        }
+                        Format::Json => {
+                            print_json(&json!({ "cleared": cleared, "path": root }))
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(err) => {
+                    let message = err.to_string();
+                    eprintln!("error: {message}");
+                    if format == Format::Json {
+                        print_json(&json!({ "error": message }));
+                    }
+                    ExitCode::from(2)
+                }
+            },
         },
     }
 }
@@ -644,53 +630,6 @@ fn glob_match_inner(pattern: &[u8], text: &[u8]) -> bool {
     }
 }
 
-/// Downloads and indexes the OSV ecosystem dumps into the local database.
-fn run_db_update(dir: Option<PathBuf>, ecosystems: &[String]) -> ExitCode {
-    let db_dir = match dir {
-        Some(dir) => dir,
-        None => match deprader::cve::offline_db::default_db_dir() {
-            Ok(dir) => dir,
-            Err(err) => {
-                eprintln!("error: {err}");
-                return ExitCode::from(2);
-            }
-        },
-    };
-
-    let selected = if ecosystems.is_empty() {
-        deprader::cve::offline_db::supported_ecosystems()
-    } else {
-        ecosystems
-            .iter()
-            .filter_map(|name| Ecosystem::from_ref_str(name))
-            .collect::<Vec<_>>()
-    };
-    if selected.is_empty() {
-        eprintln!("error: no supported ecosystems selected");
-        return ExitCode::from(2);
-    }
-
-    eprintln!(
-        "Updating local OSV database in {} ({} ecosystem(s))…",
-        db_dir.display(),
-        selected.len()
-    );
-    match deprader::cve::offline_db::update(&db_dir, &selected) {
-        Ok(summary) => {
-            eprintln!(
-                "Indexed {} advisories across {} ecosystem(s) into {}",
-                summary.advisories,
-                summary.ecosystems,
-                db_dir.display()
-            );
-            ExitCode::SUCCESS
-        }
-        Err(err) => {
-            eprintln!("error: {err}");
-            ExitCode::from(2)
-        }
-    }
-}
 
 /// Scans `path` as a single lockfile or, for a directory, every lockfile
 /// under it, honouring a `.depradarignore` next to the lockfile (or at the
@@ -699,7 +638,6 @@ fn scan(
     path: &Path,
     offline: bool,
     deep: bool,
-    offline_db: bool,
     quiet: bool,
     changed_since: Option<&str>,
     exclude: &[String],
@@ -733,11 +671,6 @@ fn scan(
     };
     if offline {
         opts.advisories = None;
-    } else if offline_db {
-        let db_dir = deprader::cve::offline_db::default_db_dir().map_err(|err| err.to_string())?;
-        let index = deprader::cve::offline_db::OfflineDb::open(&db_dir)
-            .map_err(|err| format!("{}: {err}", db_dir.display()))?;
-        opts.advisories = Some(Box::new(index));
     }
     if quiet {
         opts.show_progress = false;
@@ -774,33 +707,47 @@ fn scan(
 
 /// Enriches vulnerability findings with KEV and EPSS data.
 ///
-/// Failures are non-fatal: a missing feed simply leaves the fields unset.
+/// Both lookups are keyed by CVE, so each advisory's aliases are fetched
+/// from OSV first (one request per distinct advisory). Failures are
+/// non-fatal: an unreachable feed or advisory simply leaves the fields unset.
 fn enrich_findings(findings: &mut [Finding]) {
-    use deprader::cve::{epss, kev};
+    use deprader::cve::{epss, kev, osv_client};
+    use std::collections::HashMap;
 
-    let cve_ids: Vec<String> = findings
-        .iter()
-        .filter_map(|finding| match &finding.kind {
-            FindingKind::Vulnerability { advisory_id } => Some(advisory_id.clone()),
-            _ => None,
-        })
-        .collect();
-    if cve_ids.is_empty() {
+    if findings.is_empty() {
         return;
     }
 
     let kev_ids = kev::known_exploited_ids().unwrap_or_default();
-    let epss_scores = epss::scores_for(&cve_ids).unwrap_or_default();
+    let mut aliases_by_advisory: HashMap<String, Vec<String>> = HashMap::new();
 
     for finding in findings.iter_mut() {
-        if let FindingKind::Vulnerability { advisory_id } = &finding.kind {
-            if kev_ids.contains(advisory_id) {
-                finding.known_exploited = true;
-            }
-            if let Some(score) = epss_scores.get(advisory_id) {
-                finding.epss_score = Some(*score);
-            }
+        let FindingKind::Vulnerability { advisory_id } = &finding.kind else {
+            continue;
+        };
+        let aliases = aliases_by_advisory
+            .entry(advisory_id.clone())
+            .or_insert_with(|| {
+                osv_client::get_vulnerability(advisory_id)
+                    .map(|vuln| vuln.aliases)
+                    .unwrap_or_default()
+            });
+        let cves: Vec<String> = aliases
+            .iter()
+            .filter(|alias| alias.starts_with("CVE-"))
+            .cloned()
+            .collect();
+        if cves.is_empty() {
+            continue;
         }
+        if cves.iter().any(|cve| kev_ids.contains(cve)) {
+            finding.known_exploited = true;
+        }
+        let scores = epss::scores_for(&cves);
+        finding.epss_score = cves
+            .iter()
+            .filter_map(|cve| scores.get(cve).copied())
+            .reduce(f64::max);
     }
 }
 
@@ -819,14 +766,13 @@ fn selected_ecosystem(path: &Path, ecosystems: &[String]) -> bool {
     };
     ecosystems.iter().any(|name| {
         Ecosystem::from_ref_str(name) == Some(ecosystem)
-            || ecosystem.to_string().eq_ignore_ascii_case(name)
+            || ecosystem.as_ref_str().eq_ignore_ascii_case(name)
     })
 }
 
 /// Fetches one advisory from OSV and prints its details.
 fn run_explain(id: &str, format: Format) -> ExitCode {
-    let client = deprader::cve::osv_client::OsvClient::new();
-    let vuln = match client.fetch_vuln(id) {
+    let vuln = match deprader::cve::osv_client::get_vulnerability(id) {
         Ok(vuln) => vuln,
         Err(err) => {
             let message = err.to_string();
@@ -862,7 +808,11 @@ fn explain_text(vuln: &deprader::cve::OsvVulnerability) -> String {
         );
     }
     for affected in &vuln.affected {
-        let _ = writeln!(out, "Affected: {}", affected.package.name);
+        let package = affected
+            .package
+            .as_ref()
+            .map_or("(unknown package)", |package| package.name.as_str());
+        let _ = writeln!(out, "Affected: {package}");
         for range in &affected.ranges {
             for event in &range.events {
                 if let Some(introduced) = &event.introduced {
@@ -897,7 +847,7 @@ fn explain_json(vuln: &deprader::cve::OsvVulnerability) -> Value {
             .affected
             .iter()
             .map(|a| json!({
-                "package": a.package.name,
+                "package": a.package.as_ref().map(|package| package.name.as_str()),
                 "ranges": a
                     .ranges
                     .iter()
@@ -1060,6 +1010,18 @@ fn finding_json(finding: &Finding) -> Value {
         FindingKind::License { license, allowed } => {
             json!({"kind": "license", "license": license, "allowed": allowed})
         }
+        FindingKind::InstallScript {
+            script_name,
+            script_command,
+        } => json!({
+            "kind": "install_script",
+            "script_name": script_name,
+            "script_command": script_command,
+        }),
+        FindingKind::NonRegistrySource { source } => json!({
+            "kind": "non_registry_source",
+            "source": source,
+        }),
     };
     if let (Value::Object(fields), Value::Object(extra)) = (&mut value, kind) {
         fields.extend(extra);

@@ -3,16 +3,23 @@ Check package names and lockfiles for typosquats and known vulnerabilities
 Usage: depradar [OPTIONS] <COMMAND>
 
 Commands:
-  name         Score a single package name against the popular-package dataset
-  scan         Scan a lockfile, or every lockfile under a directory
-  explain      Show details for a single advisory (summary, severity, affected ranges, fixed version and references)
-  watch        Watch a package registry and emit typosquat findings as JSON lines
-  completions  Generate shell completion scripts to stdout
-  help         Print this message or the help of the given subcommand(s)
+  repo-scan      Scan repository files and write a private JSON report to stdout
+  repo-badge     Render the README badge from the latest publishable report
+  repo-bounty    Open a testnet bounty for a confirmed repository finding
+  repo-disclose  Record that maintainers received the report privately
+  repo-publish   Release a report after its recorded embargo expires
+  name           Score a single package name against the popular-package dataset
+  scan           Scan a lockfile, or every lockfile under a directory
+  explain        Show details for a single advisory (summary, severity, affected ranges, fixed version and references)
+  watch          Watch a package registry and emit typosquat findings as JSON lines
+  completions    Generate shell completion scripts to stdout
+  cache          Inspect or clear the OSV response cache
+  help           Print this message or the help of the given subcommand(s)
 
 Options:
   -f, --format <FORMAT>    Output format. `json` prints exactly one JSON document to stdout; errors and warnings still go to stderr [possible values: text, json]
       --fail-on <FAIL_ON>  Severity level at which the run exits with code 1 (`scan` only). Accepted values: low, medium, high, critical, none. Overrides `fail_on` in `depradar.toml` [possible values: none, low, medium, high, critical]
+  -q, --quiet              Suppress progress indicators and non-essential output
   -h, --help               Print help
   -V, --version            Print version
 
@@ -22,6 +29,7 @@ Examples:
   depradar scan package-lock.json        Scan a lockfile for typosquats and known CVEs
   depradar scan .                        Scan every lockfile in a directory or monorepo
   depradar scan . --offline              Typosquat checks only, no OSV lookup
+  depradar scan . --deep                 Also run behavioral checks on each dependency
   depradar explain GHSA-xxxx-xxxx-xxxx   Show details for one advisory
   depradar --format json scan . | jq     Machine-readable output for CI
   depradar watch --registry npm          Watch the npm registry and score new packages

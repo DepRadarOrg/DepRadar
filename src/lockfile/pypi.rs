@@ -367,6 +367,7 @@ pub fn parse_uv_lock(contents: &str) -> Result<Vec<Dependency>, ParseError> {
                 ecosystem: Ecosystem::PyPI,
                 path: Vec::new(),
                 name,
+                source: None,
             }
         })
         .collect())
@@ -422,6 +423,7 @@ pub fn parse_pdm_lock(contents: &str) -> Result<Vec<Dependency>, ParseError> {
                 version: package.version,
                 ecosystem: Ecosystem::PyPI,
                 path: Vec::new(),
+                source: None,
                 name,
             }
         })

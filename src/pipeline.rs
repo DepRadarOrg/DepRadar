@@ -126,7 +126,7 @@ pub struct StageTiming {
 }
 
 /// The outcome of scanning one lockfile.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Report {
     pub path: PathBuf,
     pub ecosystem: Ecosystem,
@@ -484,7 +484,7 @@ pub struct DirReport {
 
 /// A finding reported once across a [`DirReport`], with every lockfile it
 /// came from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DirFinding {
     pub finding: Finding,
     /// Lockfiles reporting this finding, relative to the scanned root, in
@@ -808,6 +808,11 @@ fn finding(dependency: &Dependency, kind: FindingKind) -> Finding {
         direct: dependency.direct,
         path: dependency.path.clone(),
         kind,
+        // Filled in later by `report::enrich_findings` when a KEV catalog and
+        // an EPSS client are available.
+        known_exploited: false,
+        epss_score: None,
+        published: None,
     }
 }
 

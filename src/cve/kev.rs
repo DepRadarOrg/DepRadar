@@ -5,13 +5,64 @@
 //! exploited in the wild can be flagged in reports.
 
 use std::collections::HashSet;
+use std::fmt;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use anyhow::{Context, Result};
 use serde::Deserialize;
+
+use super::osv_client::OsvVulnerability;
+
+/// Errors from loading, caching or parsing the CISA KEV feed.
+#[derive(Debug)]
+pub enum KevError {
+    /// Reading or writing the on-disk cache failed.
+    Io(std::io::Error),
+    /// The feed body wasn't the JSON shape the catalog expects.
+    Decode(serde_json::Error),
+    /// The feed couldn't be downloaded.
+    Http(String),
+    /// This platform has no cache directory, so the feed has nowhere to live.
+    NoCacheDir,
+}
+
+impl fmt::Display for KevError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            KevError::Io(err) => write!(f, "KEV cache error: {err}"),
+            KevError::Decode(err) => write!(f, "failed to parse CISA KEV feed JSON: {err}"),
+            KevError::Http(err) => write!(f, "failed to download CISA KEV feed: {err}"),
+            KevError::NoCacheDir => write!(f, "no cache directory available for the KEV feed"),
+        }
+    }
+}
+
+impl std::error::Error for KevError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            KevError::Io(err) => Some(err),
+            KevError::Decode(err) => Some(err),
+            KevError::Http(_) | KevError::NoCacheDir => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for KevError {
+    fn from(err: std::io::Error) -> Self {
+        KevError::Io(err)
+    }
+}
+
+impl From<serde_json::Error> for KevError {
+    fn from(err: serde_json::Error) -> Self {
+        KevError::Decode(err)
+    }
+}
+
+/// Result type for the KEV module.
+pub type Result<T> = std::result::Result<T, KevError>;
 
 /// URL of the CISA KEV JSON feed.
 pub const KEV_FEED_URL: &str =
@@ -33,7 +84,7 @@ struct KevFeed {
 /// A single entry in the CISA KEV feed.
 #[derive(Debug, Deserialize)]
 struct KevEntry {
-    #[serde(default)]
+    #[serde(default, rename = "cveID")]
     cve_id: String,
 }
 
@@ -53,8 +104,7 @@ impl KevCatalog {
 
     /// Build a catalog from the raw JSON contents of a KEV feed.
     pub fn from_json(json: &str) -> Result<Self> {
-        let feed: KevFeed =
-            serde_json::from_str(json).context("failed to parse CISA KEV feed JSON")?;
+        let feed: KevFeed = serde_json::from_str(json).map_err(KevError::Decode)?;
 
         let cve_ids = feed
             .vulnerabilities
@@ -79,6 +129,21 @@ impl KevCatalog {
     /// Returns `true` if the given CVE ID is in the catalog.
     pub fn contains(&self, cve_id: &str) -> bool {
         self.cve_ids.contains(&cve_id.trim().to_ascii_uppercase())
+    }
+
+    /// Adds one CVE identifier to the catalog.
+    ///
+    /// Useful for tests and for callers that merge several feeds.
+    pub fn insert(&mut self, cve_id: impl Into<String>) {
+        let cve_id = cve_id.into().trim().to_ascii_uppercase();
+        if !cve_id.is_empty() {
+            self.cve_ids.insert(cve_id);
+        }
+    }
+
+    /// The CVE identifiers in the catalog.
+    pub fn cve_ids(&self) -> &HashSet<String> {
+        &self.cve_ids
     }
 
     /// Returns `true` if any of the provided aliases matches a known-exploited CVE.
@@ -148,40 +213,68 @@ fn is_cache_fresh(path: &Path) -> bool {
 
 /// Write the raw feed body to the cache directory.
 fn write_cache(cache_dir: &Path, body: &str) -> Result<()> {
-    fs::create_dir_all(cache_dir)
-        .with_context(|| format!("failed to create cache dir {}", cache_dir.display()))?;
+    fs::create_dir_all(cache_dir)?;
 
     let cache_path = cache_dir.join(KEV_CACHE_FILE);
     let tmp_path = cache_path.with_extension("json.tmp");
 
     {
-        let mut file = fs::File::create(&tmp_path)
-            .with_context(|| format!("failed to create {}", tmp_path.display()))?;
-        file.write_all(body.as_bytes())
-            .with_context(|| format!("failed to write {}", tmp_path.display()))?;
+        let mut file = fs::File::create(&tmp_path)?;
+        file.write_all(body.as_bytes())?;
         file.sync_all().ok();
     }
 
-    fs::rename(&tmp_path, &cache_path)
-        .with_context(|| format!("failed to move cache into place at {}", cache_path.display()))?;
+    fs::rename(&tmp_path, &cache_path)?;
 
     Ok(())
 }
 
 /// Download the given URL and return the response body as a string.
 fn download(url: &str) -> Result<String> {
-    let response = ureq::get(url)
-        .call()
-        .with_context(|| format!("failed to download CISA KEV feed from {url}"))?;
-
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|err| KevError::Http(err.to_string()))?;
+    let response = client
+        .get(url)
+        .send()
+        .map_err(|err| KevError::Http(err.to_string()))?;
+    if !response.status().is_success() {
+        return Err(KevError::Http(format!("{url}: HTTP {}", response.status())));
+    }
     response
-        .into_string()
-        .context("failed to read CISA KEV feed response body")
+        .text()
+        .map_err(|err| KevError::Http(err.to_string()))
 }
 
 /// Returns the default cache path for the KEV feed within `cache_dir`.
 pub fn default_cache_path(cache_dir: &Path) -> PathBuf {
     cache_dir.join(KEV_CACHE_FILE)
+}
+
+/// Whether `cve_id` is in `catalog`.
+///
+/// Thin convenience wrapper over [`KevCatalog::contains`] for callers that
+/// only need the yes/no answer.
+pub fn is_known_exploited(catalog: &KevCatalog, cve_id: &str) -> bool {
+    catalog.contains(cve_id)
+}
+
+/// Whether any CVE alias of `vuln` is in `catalog`.
+pub fn vuln_is_known_exploited(catalog: &KevCatalog, vuln: &OsvVulnerability) -> bool {
+    catalog.matches_aliases(&vuln.aliases)
+}
+
+/// The CVE identifiers of the cached KEV feed.
+///
+/// Reads the feed from the cache directory and never touches the network, so
+/// a scan stays offline-safe: a missing or stale cache simply yields no
+/// known-exploited CVEs. Use [`KevCatalog::fetch`] to refresh the cache.
+pub fn known_exploited_ids() -> Result<HashSet<String>> {
+    let dir = super::cache::kev_cache_dir().ok_or(KevError::NoCacheDir)?;
+    let path = default_cache_path(&dir);
+    let contents = fs::read_to_string(&path)?;
+    Ok(KevCatalog::from_json(&contents)?.cve_ids().clone())
 }
 
 #[cfg(test)]

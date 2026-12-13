@@ -106,6 +106,22 @@ pub fn affix(candidate: &str, dataset: &[String], ecosystem: Ecosystem) -> Optio
     None
 }
 
+/// [`affix`] against every registry's affix table, for callers that score a
+/// bare package name without knowing which registry it came from.
+///
+/// The first registry whose table matches wins. `candidate` is expected to be
+/// lowercased already.
+pub fn affix_impersonation(candidate: &str, dataset: &[String]) -> Option<String> {
+    [
+        Ecosystem::Npm,
+        Ecosystem::PyPI,
+        Ecosystem::CratesIo,
+        Ecosystem::RubyGems,
+    ]
+    .into_iter()
+    .find_map(|ecosystem| affix(candidate, dataset, ecosystem))
+}
+
 /// Byte ranges of the tokens of `name` separated by `-`, `_` or `.`.
 fn token_ranges(name: &str) -> Vec<(usize, usize)> {
     let mut ranges = Vec::new();

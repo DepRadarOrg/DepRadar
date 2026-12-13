@@ -92,6 +92,7 @@ fn parse_berry_lock(contents: &str) -> Result<Vec<Dependency>, ParseError> {
                 direct: false,
                 dev: false,
                 path: Vec::new(),
+                source: None,
             });
         }
     }

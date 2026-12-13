@@ -9,10 +9,9 @@
 //! into a single scored result.
 //!
 //! The [`combosquat`] module additionally provides ecosystem-affix detection
-//! (e.g. `py-`, `-js`, `node-`, `-rs`), exposed here via
-//! [`detect_affix`] and [`strip_affixes`] so callers and tests can use the
-//! affix signal consistently.
+//! (e.g. `py-`, `-js`, `node-`, `-rs`).
 
+pub mod allowlist;
 pub mod bktree;
 pub mod combosquat;
 pub mod dataset;
@@ -23,4 +22,3 @@ pub mod normalize;
 pub mod scanner;
 pub mod scope;
 
-pub use combosquat::{detect_affix, strip_affixes};

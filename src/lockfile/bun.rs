@@ -68,6 +68,7 @@ pub fn parse_bun_lock(contents: &str) -> Result<Vec<Dependency>, ParseError> {
                 direct,
                 dev,
                 path: Vec::new(),
+                source: None,
             })
         })
         .collect())

@@ -37,7 +37,7 @@ pub fn fix_for(vuln: &OsvVulnerability, package: &str, scanned: &str) -> Option<
 
 /// A remediation recommendation: the primary fix plus an optional
 /// alternative that requires a major-version bump.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Remediation {
     /// The lowest fixed version above `scanned` within the same major
     /// version, if one exists.
