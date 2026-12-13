@@ -723,6 +723,12 @@ a.card:hover {
 .detail-hero h1 {
   font-size: clamp(1.6rem, 3.5vw, 2.4rem);
 }
+.detail-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
 .detail-hero p {
   margin: 0;
 }

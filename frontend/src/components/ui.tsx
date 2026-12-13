@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { explorer } from "../config";
 import { friendlyError } from "../lib/errors";
@@ -93,21 +93,67 @@ export function AddressLink({
   );
 }
 
+/** How long the copy result stays on the button before it returns to the idle label. */
+const COPIED_MS = 1_500;
+const COPY_FAILED_MS = 2_500;
+
+type CopyStatus = "idle" | "copied" | "failed";
+
+/**
+ * Writes to the clipboard and reports the outcome as a short-lived label. The
+ * timer is cleared on unmount and before every new copy, so a second click is
+ * never overwritten by the first attempt's timer.
+ */
+function useClipboardLabel() {
+  const [status, setStatus] = useState<CopyStatus>("idle");
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function flash(next: CopyStatus, holdMs: number) {
+    clearTimeout(timer.current);
+    setStatus(next);
+    timer.current = setTimeout(() => setStatus("idle"), holdMs);
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      flash("copied", COPIED_MS);
+    } catch {
+      flash("failed", COPY_FAILED_MS);
+    }
+  }
+
+  return { status, copy };
+}
+
+function copyLabel(status: CopyStatus, idle: string): string {
+  if (status === "copied") return "Copied";
+  if (status === "failed") return "Copy failed";
+  return idle;
+}
+
 export function CopyButton({ value, label = "Copy to clipboard" }: { value: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+  const { status, copy } = useClipboardLabel();
   return (
-    <button
-      type="button"
-      className="copy"
-      aria-label={label}
-      onClick={() => {
-        navigator.clipboard?.writeText(value).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-    >
-      {copied ? "Copied" : "Copy"}
+    <button type="button" className="copy" aria-label={label} onClick={() => copy(value)}>
+      {copyLabel(status, "Copy")}
+    </button>
+  );
+}
+
+/**
+ * Copies the page URL. It reads `window.location.href` in the click handler, not
+ * during render, so the button always copies the URL the browser is on now.
+ * A missing or rejecting clipboard shows "Copy failed" rather than pretending
+ * the copy worked.
+ */
+export function CopyLinkButton() {
+  const { status, copy } = useClipboardLabel();
+  return (
+    <button type="button" className="copy" aria-label="Copy link" onClick={() => copy(window.location.href)}>
+      {copyLabel(status, "Copy link")}
     </button>
   );
 }
