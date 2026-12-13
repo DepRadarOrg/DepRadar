@@ -2082,3 +2082,22 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Restore a green build on main 鈥?typecheck and build were red
+
+- **What:** `npm run typecheck` (and therefore `npm run build`, whose first step
+  is `tsc -b`) failed on `main` for four lines. Three causes, all unrelated to
+  any feature work: `App.tsx` imported `Report` as a named export although the
+  page only has a default one; `App.tsx` lazily imported `./pages/RepoScanReport`,
+  a file that has never existed in this repository's history, so the `repo-scan`
+  route could only reject at import time; two `ScannerDetection` test fixtures
+  predated the `matches` field on `Detection`.
+- **How:** use the page's default export, drop the dead route with a comment
+  saying why (a stub page would look like a working feature), and add the
+  missing `matches: []` to both fixtures.
+- **Tests:** `npm run typecheck` clean, `npm test` 85/85, `npm run build`
+  succeeds (dist emitted).
+- **By:** Yan-dsh
+- **Closes:** none 鈥?reported while working #397/#398/#418/#419, all of which
+  were blocked from a green typecheck by this.
+- **Status:** In review.

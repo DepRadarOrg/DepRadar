@@ -13,6 +13,7 @@ describe("ScannerDetection", () => {
       flagged: true,
       confidence: 40,
       signals: [{ kind: "distance", detail: 'edit distance 1 from popular package "express" (rank 111)' }],
+      matches: [],
     });
     const { container } = render(<ScannerDetection name="expresss" />);
     const view = within(container);
@@ -24,7 +25,7 @@ describe("ScannerDetection", () => {
   });
 
   it("says so when no signal fires", async () => {
-    detectPackage.mockResolvedValue({ candidate: "express", flagged: false, confidence: 0, signals: [] });
+    detectPackage.mockResolvedValue({ candidate: "express", flagged: false, confidence: 0, signals: [], matches: [] });
     const { container } = render(<ScannerDetection name="express" />);
     await waitFor(() => expect(container).toHaveTextContent("No typosquat signals for express."));
   });
