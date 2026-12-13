@@ -25,6 +25,7 @@ const resources = {
       board: {
         title: "Bounties",
         filterAria: "Filter bounties by status",
+        ecoAria: "Filter bounties by ecosystem",
         loadMore: "Load more",
         loadingMore: "Loading…",
         loadMoreError: "Couldn't load more bounties. Try again.",
@@ -74,6 +75,7 @@ const resources = {
       },
       filters: {
         all: "All",
+        allEcosystems: "All ecosystems",
         open: "Open",
         paid: "Paid",
         refunded: "Refunded",
@@ -111,6 +113,7 @@ const resources = {
         title: "No bounties yet",
         body: "Get started by creating a bounty or learning how the protocol works.",
         noneForFilter: "No {{filter}} bounties found",
+        noneForEcosystem: "No {{ecosystem}} bounties found",
         links: {
           tutorial: "Read the tutorial",
           contributing: "Contributing guide",

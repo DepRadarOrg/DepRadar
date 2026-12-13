@@ -2082,3 +2082,24 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **By:** cyfer-codes
 - **Closes:** #348
 - **Status:** In review.
+
+### Bounties filtered by ecosystem — #398
+
+- **What:** researchers who work one registry can narrow the board to it.
+  `filterByEcosystem` lives in `frontend/src/lib/ecoFilter.ts` and reads the
+  ecosystem from the bounty's `issue_ref` prefix — the same source the card
+  badge and the status chips already use, so no new contract field is needed.
+  The board renders a second `role="tablist"` row of ecosystem chips, writes
+  the choice to `?eco=` next to `?status=` and `?sort=`, and shows
+  "No <ecosystem> bounties found" message when the pick matches nothing.
+  `ecosystemsOf` builds the chip list from the bounties actually loaded, so no
+  registry list is hardcoded; `https://` refs are ignored rather than read as an
+  `https` ecosystem.
+- **Tests:** `ecoFilter.test.ts` (8 cases: pass-through identity, per-ecosystem
+  selection, case-insensitive match, `https://` refs never match, empty list,
+  empty result, input not mutated, dedupe and sort for the chips) plus four
+  `BountyList` page tests, among them `?eco=npm` leaving the npm chip
+  `aria-selected`. Full suite 97/97, `oxlint` clean.
+- **By:** Yan-dsh
+- **Closes:** #398
+- **Status:** In review.

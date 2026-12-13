@@ -20,19 +20,58 @@ const bounty = (id: number, issueRef: string): Bounty => ({
   pendingClaims: 0,
 });
 
-const fixtures = [bounty(1, "npm:lodash typosquat"), bounty(2, "npm:express typosquat")];
+const fixtures = [
+  bounty(1, "npm:lodash typosquat"),
+  bounty(2, "npm:express typosquat"),
+  bounty(3, "pypi:requests vulnerability"),
+];
 
 vi.mock("../lib/contract", () => ({
   listBountiesPage: vi.fn(async () => ({ bounties: fixtures, nextBeforeId: null })),
 }));
 
-function renderList() {
+function renderList(initialEntries: string[] = ["/"]) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <BountyList />
     </MemoryRouter>,
   );
 }
+
+describe("BountyList ecosystem filter", () => {
+  it("selects the chip named in ?eco=", async () => {
+    renderList(["/?eco=npm"]);
+    await screen.findAllByText(/express/);
+
+    expect(screen.getByRole("tab", { name: /^npm/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^pypi/ })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tab", { name: "All ecosystems" })).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("hides bounties from the other ecosystems", async () => {
+    renderList(["/?eco=pypi"]);
+    await screen.findAllByText(/requests/);
+
+    expect(screen.queryByText(/express/)).toBeNull();
+    expect(screen.getByRole("tab", { name: /^pypi/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("writes the clicked ecosystem into the URL", async () => {
+    renderList();
+    await screen.findAllByText(/express/);
+
+    fireEvent.click(screen.getByRole("tab", { name: /^pypi/ }));
+
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^pypi/ })).toHaveAttribute("aria-selected", "true"));
+    expect(screen.queryByText(/express/)).toBeNull();
+  });
+
+  it("shows an ecosystem-specific empty state", async () => {
+    renderList(["/?eco=maven"]);
+
+    expect(await screen.findByText("No maven bounties found")).toBeInTheDocument();
+  });
+});
 
 describe("BountyList search", () => {
   it("keeps only bounties whose issueRef matches the query", async () => {

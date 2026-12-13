@@ -9,6 +9,7 @@ import { listBountiesPage, type BountyPage } from "../lib/contract";
 import { formatAmount } from "../lib/format";
 import { boardStats } from "../lib/insights";
 import { filterByIssueRef } from "../lib/bountySearch";
+import { ecosystemOf, ecosystemsOf, filterByEcosystem } from "../lib/ecoFilter";
 import { DEFAULT_SORT, isSortKey, SORT_KEYS, sortBounties, type SortKey } from "../lib/bountySort";
 import type { Bounty, BountyStatus } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
@@ -31,6 +32,8 @@ export function BountyList() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const filter = FILTERS.find((f) => f.key === params.get("status")) ?? FILTERS[0];
+  const ecoParam = params.get("eco")?.trim().toLowerCase() ?? "";
+  const eco = ecoParam === "" ? undefined : ecoParam;
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
 
@@ -38,9 +41,11 @@ export function BountyList() {
   const bounties = firstPage ? [...firstPage.bounties, ...more.flatMap((p) => p.bounties)] : [];
   const nextBeforeId = more.length > 0 ? more[more.length - 1].nextBeforeId : (firstPage?.nextBeforeId ?? null);
   const byStatus = filter.status ? bounties.filter((b) => b.status === filter.status) : bounties;
+  const ecosystems = ecosystemsOf(byStatus);
+  const byEco = filterByEcosystem(byStatus, eco);
   const sortParam = params.get("sort");
   const sortKey: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT;
-  const shown = sortBounties(filterByIssueRef(byStatus, query), sortKey);
+  const shown = sortBounties(filterByIssueRef(byEco, query), sortKey);
   const searching = query.trim() !== "";
 
   /** Updates one query-string param, keeping the others (e.g. sort when a chip is clicked). */
@@ -110,6 +115,34 @@ export function BountyList() {
               );
             })}
           </div>
+          {ecosystems.length > 0 && (
+          <div className="chips" role="tablist" aria-label={t("board.ecoAria")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={eco === undefined}
+              className={`chip ${eco === undefined ? "chip-on" : ""}`}
+              onClick={() => setParam("eco", null)}
+            >
+              {t("filters.allEcosystems")}
+            </button>
+            {ecosystems.map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={eco === key}
+                className={`chip ${eco === key ? "chip-on" : ""}`}
+                onClick={() => setParam("eco", key)}
+              >
+                {key}
+                {state.status === "success" && (
+                  <span className="chip-count">{byStatus.filter((b) => ecosystemOf(b) === key).length}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          )}
           <select
             className="sort-select"
             aria-label={t("board.sortLabel")}
@@ -174,6 +207,8 @@ export function BountyList() {
                   {t("board.searchClear")}
                 </button>
               </Empty>
+            ) : eco !== undefined ? (
+              <Empty>{t("empty.noneForEcosystem", { ecosystem: eco })}</Empty>
             ) : (
               <Empty>{t("empty.noneForFilter", { filter: t(filter.label).toLowerCase() })}</Empty>
             )
