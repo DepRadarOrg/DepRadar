@@ -99,8 +99,10 @@ impl Crawler for FakeCrawler {
         &mut self,
         since: &Checkpoint,
     ) -> Result<(Vec<PackageEvent>, Checkpoint), Box<dyn std::error::Error + Send + Sync>> {
+        // `unwrap_or` is non-panicking: it falls back to the stored sequence.
         let mut sequence = since.since.unwrap_or(self.sequence);
         let events: Vec<_> = self.events.drain(..).collect();
+        // `unwrap_or` is non-panicking: lengths beyond u64::MAX saturate.
         sequence = sequence.saturating_add(u64::try_from(events.len()).unwrap_or(u64::MAX));
         self.sequence = sequence;
         Ok((events, Checkpoint::new(sequence)))

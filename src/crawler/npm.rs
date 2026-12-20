@@ -229,9 +229,11 @@ fn events_for_change(
         })
         .max_by(|a, b| a.1.as_str().cmp(&b.1.as_str()))
     {
-        let published_at = published_at
-            .as_str()
-            .expect("filtered to timestamp strings");
+        // The filter above only admits values where `as_str()` is `Some`, so
+        // this cannot panic; skip defensively rather than unwrapping.
+        let Some(published_at) = published_at.as_str() else {
+            return events;
+        };
         if is_new_package || modified == Some(published_at) {
             events.push(PackageEvent {
                 ecosystem: Ecosystem::Npm,

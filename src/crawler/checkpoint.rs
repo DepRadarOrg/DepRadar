@@ -85,6 +85,8 @@ impl CheckpointStore {
 
     /// Writes the current in-memory state to disk atomically.
     fn flush(&self) -> io::Result<()> {
+        // A path with no parent component (e.g. a bare file name) is written
+        // relative to the current directory.
         let parent = self.path.parent().unwrap_or_else(|| Path::new("."));
         fs::create_dir_all(parent)?;
 

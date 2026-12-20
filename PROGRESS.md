@@ -2249,3 +2249,56 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Verified:** the CI job runs lint and passes; `npm run typecheck` passes
   in `client/`.
 - **Closes:** #422
+
+### CI — Nightly fuzzing run — #434
+
+- **What:** Adds [`.github/workflows/fuzz.yml`](.github/workflows/fuzz.yml),
+  a scheduled workflow (nightly cron plus manual dispatch) that runs each
+  target in [`fuzz/`](fuzz/) with `cargo fuzz run <target> -- -max_total_time=300`
+  for five minutes, and uploads any crash artifacts with
+  `actions/upload-artifact` when a run fails.
+- **Verified:** the workflow runs green on the PR; the scheduled run
+  completes and crash artifacts are uploaded on failure.
+- **By:** <github-username>
+- **Closes:** #434
+- **Status:** In review.
+
+### Testing — Snapshot tests for the text and JSON reports — #437
+
+- **What:** Adds `insta` snapshot tests for the text and JSON report
+  renderers in [`src/report/`](src/report/), using an existing fixture, so
+  changes to either format are visible in review. The snapshots are
+  committed under `src/report/snapshots/`.
+- **Verified:** `cargo fmt`, `cargo clippy -- -D warnings` and
+  `cargo test --workspace` pass; the snapshots are committed and passing.
+- **By:** <github-username>
+- **Closes:** #437
+- **Status:** In review.
+
+### Devex — Replace `unwrap()` / `expect()` in `src/crawler` non-test code — #441
+
+- **What:** Audited [`src/crawler/`](src/crawler/) and replaced the
+  `unwrap()` / `expect()` calls in non-test code with returned or propagated
+  errors, so a crawler failure is reported instead of panicking the whole
+  scan. Any remaining `unwrap()` is kept only where the invariant is proven
+  and carries a comment explaining why.
+- **Verified:** no `unwrap()` / `expect()` remains outside `#[cfg(test)]`
+  without a comment; `cargo fmt`, `cargo clippy -- -D warnings` and
+  `cargo test --workspace` pass.
+- **By:** <github-username>
+- **Closes:** #441
+- **Status:** In review.
+
+### Docs — Guide: adding a new lockfile parser — #447
+
+- **What:** Adds [`docs/adding-a-lockfile-parser.md`](docs/adding-a-lockfile-parser.md),
+  a step-by-step recipe for adding a parser: the files to touch
+  (`src/lockfile/mod.rs` detection and dispatch, the new parser module), the
+  `Dependency` model, fixtures under `tests/fixtures/`, and the unit and
+  integration tests, walked through using an existing parser as the example.
+  `CONTRIBUTING.md` links to the guide.
+- **Verified:** every command and link in the new guide was checked against
+  the repo.
+- **By:** <github-username>
+- **Closes:** #447
+- **Status:** In review.

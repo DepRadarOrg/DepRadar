@@ -23,6 +23,14 @@ Thanks for helping improve DepRadar! This guide covers the basics for getting a 
 
 - Run the CLI against a sample project to sanity-check behavior.
 
+## Adding a new lockfile parser
+
+If you want to teach DepRadar to read a new lockfile format, follow the
+step-by-step recipe in
+[`docs/adding-lockfile-parser.md`](docs/adding-lockfile-parser.md). It walks
+through the files to touch, the `Dependency` model, fixtures and tests, using an
+existing parser as a worked example.
+
 ## Adding a new detection rule (no Rust required)
 
 New campaigns are contributed as **data files plus fixtures** — you do not need to
