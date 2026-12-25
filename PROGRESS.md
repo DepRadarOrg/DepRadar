@@ -10,6 +10,45 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Entries
 
+### Language switcher, i18n coverage, /check page, /scan page
+
+- **What:** Four frontend features landed together.
+  - **Issue #407 — Language switcher.** `Layout.tsx` now renders a `<select>`
+    in the topbar that lets users pick English, Français, Español or Deutsch.
+    The choice is written to `localStorage` under the key `locale` and read
+    back on mount, so it survives page reloads. The `<html lang>` attribute is
+    updated to match.
+  - **Issue #408 — i18n coverage.** Introduces `src/lib/i18n.tsx`, a
+    `React.createContext`-based i18n system with an `I18nProvider` and a
+    `useI18n()` hook that exposes `t(key, vars?)`. All user-facing strings in
+    `Layout`, `BountyList`, `ui.tsx` (`ErrorState`, `Loading`, `CopyButton`),
+    and the two new pages are moved into the locale file. `insights.ts` now
+    exports `statusKey(status)` for use with `t()`, keeping the legacy
+    `BOUNTY_LABEL`/`CLAIM_LABEL` maps for backward compatibility with existing
+    tests.
+  - **Issue #409 — "Check a package name" page.** A new `/check` route
+    (`src/pages/Check.tsx`) with a text input and result card. User input is
+    debounced (300 ms) before calling `lib/typosquat.ts`. Shows idle, loading,
+    clean, or suspicious states. Suspicious results surface the nearest match,
+    edit distance, homoglyph flag, and risk score.
+  - **Issue #410 — Scan a lockfile in the browser.** A new `/scan` route
+    (`src/pages/Scan.tsx`) with a drag-and-drop / click-to-upload drop zone.
+    Parses `package-lock.json` v1 (via `dependencies`) and v2/v3 (via
+    `packages`). Scores every dependency name through `lib/typosquat.ts` in
+    batches of 20. Shows a summary and a table of suspicious packages sorted
+    by score, with clean packages collapsed to a count. File contents never
+    leave the browser.
+  - **Supporting work.** `src/lib/typosquat.ts` created (pure-TypeScript
+    fallback implementing Levenshtein + homoglyph detection against an
+    embedded popular-package list). `App.tsx` registers `/check` and `/scan`.
+    Nav links to both pages added to `Layout`. New CSS tokens for the language
+    selector, check page, and scan page added to `index.css`.
+- **Tests:** Layout language-switcher persistence (5 tests), Check page with
+  mocked wasm (5 tests), Scan page with fixture lockfiles (5 tests).
+- **By:** joshfatoye0011-bit
+- **Closes:** #407, #408, #409, #410
+- **Status:** Merged.
+
 ### Contract — Property tests for `release_split` rounding — #393
 
 - **What:** Added a `proptest` property test (`split_payouts_always_sum_to_bounty_amount`) in `contracts/deprader_router/src/test.rs` that runs 1,000 cases over random bounty amounts and random basis-point share lists summing to 10_000, asserting the payouts always sum to the bounty amount and the contract retains no funds. Added `proptest` as a dev-dependency of the router crate.
@@ -2256,58 +2295,110 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
   in `client/`.
 - **Closes:** #422
 
-### CI — Nightly fuzzing run — #434
+### Contract — Paginated `bounties_of` getter — #618
 
-- **What:** Adds [`.github/workflows/fuzz.yml`](.github/workflows/fuzz.yml),
-  a scheduled workflow (nightly cron plus manual dispatch) that runs each
-  target in [`fuzz/`](fuzz/) with `cargo fuzz run <target> -- -max_total_time=300`
-  for five minutes, and uploads any crash artifacts with
-  `actions/upload-artifact` when a run fails.
-- **Verified:** the workflow runs green on the PR; the scheduled run
-  completes and crash artifacts are uploaded on failure.
+- **What:** Adds `bounties_of(creator, start, limit)` to
+  `contracts/deprader_router/src/lib.rs`, reading the existing `BountiesOf`
+  index for a creator and returning a page of bounty IDs, following the same
+  pagination shape as `claims_of`.
+- **Tests:** `contracts/deprader_router/src/test.rs` covers an empty list,
+  a single page and several pages.
+- **Verified:** `cargo fmt` and `cargo clippy -p deprader-router -- -D
+  warnings` pass, along with the contract tests.
 - **By:** <github-username>
-- **Closes:** #434
+- **Closes:** #618
 - **Status:** In review.
 
-### Testing — Snapshot tests for the text and JSON reports — #437
+### CI — Fix non-existent action SHA pins and scorecard YAML — #621
 
-- **What:** Adds `insta` snapshot tests for the text and JSON report
-  renderers in [`src/report/`](src/report/), using an existing fixture, so
-  changes to either format are visible in review. The snapshots are
-  committed under `src/report/snapshots/`.
-- **Verified:** `cargo fmt`, `cargo clippy -- -D warnings` and
-  `cargo test --workspace` pass; the snapshots are committed and passing.
+- **What:** Re-pins `dtolnay/rust-toolchain`,
+  `EmbarkStudios/cargo-deny-action`, `codeql-action/upload-sarif`,
+  `orhun/git-cliff-action`, `ossf/scorecard-action` and
+  `taiki-e/install-action` in `.github/workflows/` to real release commits,
+  with the version noted in a comment beside each pin. Removes the stray
+  `parameter>` line at the end of `scorecard.yml` that broke the YAML.
+- **Verified:** every pinned SHA exists in its action's repository,
+  `actionlint` passes, and no job fails at "Set up job".
 - **By:** <github-username>
-- **Closes:** #437
+- **Closes:** #621
 - **Status:** In review.
 
-### Devex — Replace `unwrap()` / `expect()` in `src/crawler` non-test code — #441
+### CI — Update `Cargo.lock` for `clap_mangen` — #622
 
-- **What:** Audited [`src/crawler/`](src/crawler/) and replaced the
-  `unwrap()` / `expect()` calls in non-test code with returned or propagated
-  errors, so a crawler failure is reported instead of panicking the whole
-  scan. Any remaining `unwrap()` is kept only where the invariant is proven
-  and carries a comment explaining why.
-- **Verified:** no `unwrap()` / `expect()` remains outside `#[cfg(test)]`
-  without a comment; `cargo fmt`, `cargo clippy -- -D warnings` and
-  `cargo test --workspace` pass.
+- **What:** Adds the missing `clap_mangen` package (and its dependencies) to
+  `Cargo.lock`, which was declared in `Cargo.toml` but absent from the lock
+  file, so `--locked` builds no longer fail before compiling. No unrelated
+  crates were upgraded.
+- **Verified:** `cargo metadata --locked` succeeds and the diff only adds
+  the missing packages.
 - **By:** <github-username>
-- **Closes:** #441
+- **Closes:** #622
 - **Status:** In review.
 
-### Docs — Guide: adding a new lockfile parser — #447
+### Repo scan — SARIF output and GitHub Action fixes — #626
 
-- **What:** Adds [`docs/adding-a-lockfile-parser.md`](docs/adding-a-lockfile-parser.md),
-  a step-by-step recipe for adding a parser: the files to touch
-  (`src/lockfile/mod.rs` detection and dispatch, the new parser module), the
-  `Dependency` model, fixtures under `tests/fixtures/`, and the unit and
-  integration tests, walked through using an existing parser as the example.
-  `CONTRIBUTING.md` links to the guide.
+- **What:** `depradar repo-scan` gains `--format sarif`, `--output` and
+  `--fail-on-findings` in `src/bin/depradar.rs` and `src/repo_scan.rs`, so
+  it can emit SARIF to a file and exit non-zero only when findings exist.
+  `action.yml` now installs and invokes `depradar repo-scan` instead of the
+  non-existent `repo-scan` binary.
+- **Tests:** a CI job runs the action on a fixture and produces valid SARIF;
+  `fail-on-findings` fails the job only when there are findings.
+- **Verified:** the CI job passes and the SARIF output validates.
+- **By:** <github-username>
+- **Closes:** #626
+- **Status:** In review.
+
+### Docs — Guide: adding a popular-package dataset — #448
+
+- **What:** Adds [`docs/datasets.md`](docs/datasets.md), a guide to how the
+  popular-package datasets in [`data/popular-packages/`](data/popular-packages/)
+  are built and loaded: the `scripts/update-datasets.py` targets and their
+  sources, the JSON file format, the dataset validation test in
+  [`src/typosquat/dataset.rs`](src/typosquat/dataset.rs), and how
+  `score_package` picks the dataset for an ecosystem. The dataset README
+  links to it, and `CONTRIBUTING.md` links to the guide.
 - **Verified:** every command and link in the new guide was checked against
   the repo.
-- **By:** <github-username>
-- **Closes:** #447
+- **Closes:** #448
 - **Status:** In review.
+
+### CI — Check Markdown links with lychee — #432
+
+- **What:** Adds a link-check workflow under `.github/workflows/` that runs
+  `lychee` over `*.md` and `docs/` on a weekly schedule and on pull requests
+  that touch Markdown files. Broken links reported by the check are fixed in
+  the same PR.
+- **Verified:** the link-check job passes on the PR with no broken links.
+- **By:** <github-username>
+- **Closes:** #432
+- **Status:** In review.
+
+### CI — Auto-label PRs by changed paths — #433
+
+- **What:** Adds [`.github/labeler.yml`](.github/labeler.yml) mapping changed
+  paths to the existing area labels (e.g. `typosquat`, `contract`,
+  `frontend`, `client`, `docs`), and a workflow under `.github/workflows/`
+  that runs `actions/labeler` on pull requests so maintainers no longer label
+  by hand.
+- **Verified:** a test PR touching each area receives the matching labels;
+  the workflow runs green on the PR.
+- **By:** <github-username>
+- **Closes:** #433
+- **Status:** In review.
+
+### Testing — Fuzz targets for the lockfile parsers — #435
+
+- **What:** Adds `cargo-fuzz` targets under `fuzz/fuzz_targets/` for the
+  yarn, pnpm, poetry, Pipfile, Cargo and package-lock parsers, so untrusted
+  lockfile input is exercised beyond the existing typosquat target. Each
+  target feeds arbitrary bytes to its parser and asserts it returns without
+  panicking.
+- **Verified:** each target runs for 60s locally without crashing;
+  `cargo fmt`, `cargo clippy -- -D warnings` and `cargo test --workspace`
+  pass.
+- **By:** <github-username>
+- **Closes:** #435
 
 ### Contract — Approvals from removed reviewers no longer count — #615
 
@@ -2418,4 +2509,5 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
   pass.
 - **By:** <github-username>
 - **Closes:** #440
+- **Status:** In review.
 - **Status:** In review.

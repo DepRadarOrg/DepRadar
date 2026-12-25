@@ -1,7 +1,7 @@
 use super::{
     BountyStatus, ClaimStatus, DepRaderRouter, DepRaderRouterClient, Error,
     MAX_BOUNTY_DURATION_SECS, MAX_CLAIMS_PER_BOUNTY, MAX_DRIPS_SHARE_BPS, MAX_ECOSYSTEM_LEN,
-    MAX_FUNDERS_PER_BOUNTY, MAX_PACKAGE_LEN, MAX_REF_LEN, REVIEW_WINDOW_SECS,
+    MAX_FUNDERS_PER_BOUNTY, MAX_PACKAGE_LEN, MAX_REF_LEN, MAX_REVIEW_WINDOW_SECS, REVIEW_WINDOW_SECS,
 };
 use soroban_sdk::{
     symbol_short,
@@ -641,6 +641,108 @@ fn test_claims_of_is_capped_per_claimant() {
     );
 }
 
+// ------------------------------------------------------- bounties_of index
+
+#[test]
+fn test_bounties_of_empty_for_unknown_creator() {
+    let t = setup();
+    let stranger = Address::generate(&t.env);
+
+    // No bounties at all.
+    assert_eq!(t.client.bounties_of(&stranger, &0, &10).len(), 0);
+
+    // Bounties exist, but belong to someone else.
+    t.create();
+    t.create();
+    assert_eq!(t.client.bounties_of(&stranger, &0, &10).len(), 0);
+}
+
+#[test]
+fn test_bounties_of_returns_single_page_in_creation_order() {
+    let t = setup();
+    let first = t.create();
+    let second = t.create();
+    let third = t.create();
+
+    let page = t.client.bounties_of(&t.creator, &0, &10);
+    assert_eq!(page.len(), 3);
+    assert_eq!(page.get(0).unwrap(), first);
+    assert_eq!(page.get(1).unwrap(), second);
+    assert_eq!(page.get(2).unwrap(), third);
+}
+
+#[test]
+fn test_bounties_of_pagination() {
+    let t = setup();
+    let mut expected = soroban_sdk::Vec::new(&t.env);
+    for _ in 0..5u64 {
+        expected.push_back(t.create());
+    }
+
+    // Walk the whole index two at a time.
+    let mut walked = soroban_sdk::Vec::new(&t.env);
+    let mut start = 0u32;
+    while start < 5 {
+        let page = t.client.bounties_of(&t.creator, &start, &2);
+        assert!(page.len() <= 2);
+        for id in page.iter() {
+            walked.push_back(id);
+        }
+        start += 2;
+    }
+    assert_eq!(walked, expected);
+
+    // Slice in the middle.
+    let page = t.client.bounties_of(&t.creator, &1, &2);
+    assert_eq!(page.len(), 2);
+    assert_eq!(page.get(0).unwrap(), expected.get(1).unwrap());
+    assert_eq!(page.get(1).unwrap(), expected.get(2).unwrap());
+
+    // Limit larger than the remainder clamps to what's left.
+    let tail = t.client.bounties_of(&t.creator, &3, &10);
+    assert_eq!(tail.len(), 2);
+    assert_eq!(tail.get(0).unwrap(), expected.get(3).unwrap());
+    assert_eq!(tail.get(1).unwrap(), expected.get(4).unwrap());
+
+    // Out-of-range start yields an empty vec.
+    assert_eq!(t.client.bounties_of(&t.creator, &5, &10).len(), 0);
+    assert_eq!(t.client.bounties_of(&t.creator, &100, &10).len(), 0);
+
+    // Zero limit yields an empty vec.
+    assert_eq!(t.client.bounties_of(&t.creator, &0, &0).len(), 0);
+}
+
+#[test]
+fn test_bounties_of_is_per_creator() {
+    let t = setup();
+    let other = Address::generate(&t.env);
+    StellarAssetClient::new(&t.env, &t.token.address).mint(&other, &1_000);
+
+    let mine = t.create();
+    let theirs = t.client.create_bounty(
+        &other,
+        &t.s("org/repo#456"),
+        &None,
+        &None,
+        &None,
+        &AMOUNT,
+        &t.token.address,
+        &DEADLINE,
+        &0,
+        &None,
+    );
+    let mine_again = t.create();
+
+    let mine_page = t.client.bounties_of(&t.creator, &0, &10);
+    assert_eq!(mine_page.len(), 2);
+    assert_eq!(mine_page.get(0).unwrap(), mine);
+    assert_eq!(mine_page.get(1).unwrap(), mine_again);
+
+    let theirs_page = t.client.bounties_of(&other, &0, &10);
+    assert_eq!(theirs_page.len(), 1);
+    assert_eq!(theirs_page.get(0).unwrap(), theirs);
+}
+
 // ------------------------------------------------------ reject / release
 
 #[test]
@@ -1004,6 +1106,187 @@ fn test_release_split_rejects_non_pending_claim() {
         t.client.try_release_split(&t.admin, &bounty_id, &shares),
         Err(Ok(Error::ClaimNotPending))
     );
+}
+
+#[test]
+fn test_release_split_rejected_while_paused() {
+    let t = setup();
+    let bounty_id = t.create();
+    let (_, claim1) = t.claim(bounty_id);
+    let (_, claim2) = t.claim(bounty_id);
+
+    let mut shares = soroban_sdk::Vec::new(&t.env);
+    shares.push_back((claim1, 5_000));
+    shares.push_back((claim2, 5_000));
+
+    t.client.set_paused(&true);
+    assert_eq!(
+        t.client.try_release_split(&t.admin, &bounty_id, &shares),
+        Err(Ok(Error::Paused))
+    );
+    assert_eq!(t.token.balance(&t.client.address), AMOUNT);
+    assert_eq!(
+        t.client.get_bounty(&bounty_id).unwrap().status,
+        BountyStatus::Open
+    );
+}
+
+#[test]
+fn test_release_split_requires_approvals() {
+    let t = setup();
+    let bounty_id = t.create();
+    let (_, claim1) = t.claim(bounty_id);
+    let (_, claim2) = t.claim(bounty_id);
+
+    let mut shares = soroban_sdk::Vec::new(&t.env);
+    shares.push_back((claim1, 5_000));
+    shares.push_back((claim2, 5_000));
+
+    t.client.set_approvals_required(&2);
+    assert_eq!(
+        t.client.try_release_split(&t.admin, &bounty_id, &shares),
+        Err(Ok(Error::ApprovalsRequired))
+    );
+    assert_eq!(t.token.balance(&t.client.address), AMOUNT);
+
+    t.client.approve_claim(&t.admin, &bounty_id, &claim1);
+    t.client.approve_claim(&t.admin, &bounty_id, &claim2);
+    t.client.release_split(&t.admin, &bounty_id, &shares);
+    assert_eq!(t.token.balance(&t.client.address), 0);
+}
+
+#[test]
+fn test_release_split_pays_drips_share() {
+    let t = setup();
+    let drips_dest = Address::generate(&t.env);
+    // 10% to Drips, 90% split between the two claimants.
+    let bounty_id = t.create_with_drips(1_000, &drips_dest);
+    let (claimant1, claim1) = t.claim(bounty_id);
+    let (claimant2, claim2) = t.claim(bounty_id);
+
+    let mut shares = soroban_sdk::Vec::new(&t.env);
+    shares.push_back((claim1, 5_000));
+    shares.push_back((claim2, 5_000));
+
+    t.client.release_split(&t.admin, &bounty_id, &shares);
+
+    // AMOUNT = 400 -> 40 to Drips, 360 split 50/50 = 180 each.
+    let drips = t.token.balance(&drips_dest);
+    let paid1 = t.token.balance(&claimant1);
+    let paid2 = t.token.balance(&claimant2);
+    assert_eq!(drips, 40);
+    assert_eq!(paid1, 180);
+    assert_eq!(paid2, 180);
+    assert_eq!(drips + paid1 + paid2, AMOUNT);
+    assert_eq!(t.token.balance(&t.client.address), 0);
+}
+
+#[test]
+fn test_release_split_rejects_zero_bps_share() {
+    let t = setup();
+    let bounty_id = t.create();
+    let (_, claim1) = t.claim(bounty_id);
+    let (_, claim2) = t.claim(bounty_id);
+
+    let mut shares = soroban_sdk::Vec::new(&t.env);
+    shares.push_back((claim1, 10_000));
+    shares.push_back((claim2, 0));
+
+    assert_eq!(
+        t.client.try_release_split(&t.admin, &bounty_id, &shares),
+        Err(Ok(Error::InvalidShares))
+    );
+    assert_eq!(t.token.balance(&t.client.address), AMOUNT);
+    assert_eq!(
+        t.client.get_claim(&bounty_id, &claim2).unwrap().status,
+        ClaimStatus::Pending
+    );
+}
+
+// ------------------------------------------------- reviewer self-payout
+
+#[test]
+fn test_reviewer_cannot_release_own_claim() {
+    let t = setup();
+    let reviewer = Address::generate(&t.env);
+    t.add_reviewer(&reviewer);
+    let bounty_id = t.create();
+    let claim_id = t
+        .client
+        .submit_claim(&bounty_id, &reviewer, &t.s("org/repo#123-pr-456"));
+
+    assert_eq!(
+        t.client.try_release(&reviewer, &bounty_id, &claim_id),
+        Err(Ok(Error::ReviewerCannotBeClaimant))
+    );
+    assert_eq!(t.token.balance(&reviewer), 0);
+    assert_eq!(t.token.balance(&t.client.address), AMOUNT);
+}
+
+#[test]
+fn test_reviewer_cannot_release_split_own_claim() {
+    let t = setup();
+    let reviewer = Address::generate(&t.env);
+    t.add_reviewer(&reviewer);
+    let bounty_id = t.create();
+    let own_claim = t
+        .client
+        .submit_claim(&bounty_id, &reviewer, &t.s("org/repo#123-pr-456"));
+    let (_, other_claim) = t.claim(bounty_id);
+
+    let mut shares = soroban_sdk::Vec::new(&t.env);
+    shares.push_back((own_claim, 5_000));
+    shares.push_back((other_claim, 5_000));
+
+    assert_eq!(
+        t.client.try_release_split(&reviewer, &bounty_id, &shares),
+        Err(Ok(Error::ReviewerCannotBeClaimant))
+    );
+    assert_eq!(t.token.balance(&reviewer), 0);
+    assert_eq!(t.token.balance(&t.client.address), AMOUNT);
+}
+
+#[test]
+fn test_reviewer_cannot_approve_own_claim() {
+    let t = setup();
+    let reviewer = Address::generate(&t.env);
+    t.add_reviewer(&reviewer);
+    let bounty_id = t.create();
+    let claim_id = t
+        .client
+        .submit_claim(&bounty_id, &reviewer, &t.s("org/repo#123-pr-456"));
+
+    assert_eq!(
+        t.client
+            .try_approve_claim(&reviewer, &bounty_id, &claim_id),
+        Err(Ok(Error::ReviewerCannotBeClaimant))
+    );
+    assert_eq!(t.token.balance(&reviewer), 0);
+    assert_eq!(t.token.balance(&t.client.address), AMOUNT);
+}
+
+// --------------------------------------------------------- review window
+
+#[test]
+fn test_set_review_window_accepts_max() {
+    let t = setup();
+    t.client.set_review_window(&MAX_REVIEW_WINDOW_SECS);
+    assert_eq!(t.last_auth(), t.admin);
+    assert_eq!(
+        t.client.get_config().review_window_secs,
+        MAX_REVIEW_WINDOW_SECS
+    );
+}
+
+#[test]
+fn test_set_review_window_rejects_above_max() {
+    let t = setup();
+    assert_eq!(
+        t.client
+            .try_set_review_window(&(MAX_REVIEW_WINDOW_SECS + 1)),
+        Err(Ok(Error::InvalidReviewWindow))
+    );
+    assert_eq!(t.client.get_config().review_window_secs, REVIEW_WINDOW_SECS);
 }
 
 // ------------------------------------------------- release_split properties
