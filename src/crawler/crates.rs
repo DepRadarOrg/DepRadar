@@ -197,6 +197,9 @@ impl CratesCrawler {
                 self.base_url
             );
             let body: CratesPage = self.client.get_json(&url)?;
+            // `unwrap_or` here is non-panicking: an oversized page count
+            // saturates to `u32::MAX`, which still compares correctly against
+            // `PER_PAGE` and `max_pages`.
             let page_fetched = u32::try_from(body.crates.len()).unwrap_or(u32::MAX);
             if page_fetched == 0 {
                 break;

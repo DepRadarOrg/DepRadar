@@ -463,4 +463,15 @@ mod tests {
         let text = render(&report, &advisories, &opts);
         assert!(!text.contains("published"), "{text}");
     }
+
+    #[test]
+    fn snapshot_text_report() {
+        let report = sample_report(sample_finding());
+        let advisories = AdvisorySeverities::default();
+        let opts = TextOptions {
+            color: false,
+            verbosity: Verbosity::Normal,
+        };
+        insta::assert_snapshot!(render(&report, &advisories, &opts));
+    }
 }

@@ -301,9 +301,8 @@ impl PypiCrawler {
             PypiFeed::Updates => &mut self.updates,
         };
         let unseen = checkpoint.unseen(&items);
-        let newly_seen: Vec<&FeedItem> = unseen.clone();
-        checkpoint.advance(&newly_seen);
-        Ok(newly_seen.into_iter().cloned().collect())
+        checkpoint.advance(&unseen);
+        Ok(unseen.into_iter().cloned().collect())
     }
 }
 
