@@ -21,7 +21,7 @@ function renderCheck() {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useRealTimers();
 });
 
 describe("Check page", () => {
@@ -45,9 +45,6 @@ describe("Check page", () => {
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "expresss" } });
 
-    // Advance past the 300 ms debounce
-    await vi.runAllTimersAsync();
-
     expect(await screen.findByText("Looks suspicious")).toBeInTheDocument();
     expect(screen.getByText("express")).toBeInTheDocument();
   });
@@ -56,8 +53,6 @@ describe("Check page", () => {
     renderCheck();
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "completely-unrelated" } });
-
-    await vi.runAllTimersAsync();
 
     expect(await screen.findByText("No typosquat signals detected.")).toBeInTheDocument();
   });
