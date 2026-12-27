@@ -4,6 +4,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Layout } from "./Layout";
 import { I18nProvider } from "../lib/i18n";
 
+vi.mock("../wallet/WalletButton", () => ({ WalletButton: () => null }));
+
 // Minimal stub so <Outlet /> renders without crashing
 vi.mock("react-router-dom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router-dom")>();

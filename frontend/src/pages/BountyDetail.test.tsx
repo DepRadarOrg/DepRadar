@@ -1,39 +1,46 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import BountyDetail from './BountyDetail';
+import { BountyDetail } from './BountyDetail';
 import * as contract from '../lib/contract';
+import { NATIVE_XLM_SAC } from '../config';
+import type { Bounty, Claim } from '../lib/types';
 
 vi.mock('../lib/contract', () => ({
   getBounty: vi.fn(),
   listClaims: vi.fn(),
 }));
+vi.mock('../components/AdminReview', () => ({ AdminReview: () => null, TxLink: () => null }));
+vi.mock('../components/CreatorCancel', () => ({ CreatorCancel: () => null }));
+vi.mock('../components/SubmitClaim', () => ({ SubmitClaim: () => null }));
+vi.mock('../components/ScannerDetection', () => ({ ScannerDetection: () => null }));
 
 const mockedGetBounty = vi.mocked(contract.getBounty);
 const mockedListClaims = vi.mocked(contract.listClaims);
 
-const bounty = {
-  id: 42,
-  repo: 'DepRadarOrg/DepRadar',
-  issueNumber: 415,
-  title: 'Add tests for bounty pages',
-  description: 'Cover loading, empty, error and data states.',
-  reward: '100',
-  status: 'open',
-  createdAt: '2024-01-01T00:00:00.000Z',
-  deadline: '2024-02-01T00:00:00.000Z',
-};
-
-const claims = [
+const claims: Claim[] = [
   {
     id: 1,
     bountyId: 42,
     claimant: 'GABC123',
-    status: 'pending',
-    createdAt: '2024-01-02T00:00:00.000Z',
+    proofRef: 'https://example.com/proof',
+    submittedAt: 1_704_153_600,
+    status: 'Pending',
   },
 ];
+
+const bounty: Bounty = {
+  id: 42,
+  creator: 'GCREATOR',
+  issueRef: 'npm:lodash typosquat',
+  amount: 100_000_000n,
+  token: NATIVE_XLM_SAC,
+  status: 'Cancelled',
+  createdAt: 1_704_067_200,
+  deadline: 1_706_659_200,
+  claimCount: claims.length,
+  pendingClaims: claims.length,
+};
 
 function renderPage(id: string | number = 42) {
   return render(
@@ -48,6 +55,7 @@ function renderPage(id: string | number = 42) {
 describe('BountyDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.pushState({}, '', '/');
   });
 
   afterEach(() => {
@@ -60,7 +68,7 @@ describe('BountyDetail', () => {
 
     renderPage();
 
-    expect(screen.getByTestId('bounty-detail-skeleton')).toBeInTheDocument();
+    expect(document.querySelector('.skeleton-detail')).toBeInTheDocument();
   });
 
   it('renders the bounty-missing empty state when getBounty resolves null', async () => {
@@ -69,7 +77,7 @@ describe('BountyDetail', () => {
 
     renderPage();
 
-    expect(await screen.findByTestId('bounty-missing')).toBeInTheDocument();
+    expect(await screen.findByText(/was not found/i)).toBeInTheDocument();
   });
 
   it('renders ErrorState when getBounty rejects', async () => {
@@ -78,7 +86,7 @@ describe('BountyDetail', () => {
 
     renderPage();
 
-    expect(await screen.findByTestId('error-state')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
   it('renders the bounty detail view and claims when data loads', async () => {
@@ -87,8 +95,7 @@ describe('BountyDetail', () => {
 
     renderPage();
 
-    expect(await screen.findByText(bounty.title)).toBeInTheDocument();
-    expect(screen.getByText(bounty.description)).toBeInTheDocument();
+    expect(await screen.findByText('lodash typosquat')).toBeInTheDocument();
     expect(screen.getByText('GABC123')).toBeInTheDocument();
   });
 
@@ -101,16 +108,16 @@ describe('BountyDetail', () => {
       value: { writeText },
       configurable: true,
     });
+    window.history.pushState({}, '', '/DepRadar/');
 
-    const user = userEvent.setup();
     renderPage();
 
     const copyButton = await screen.findByRole('button', { name: /copy link/i });
-    await user.click(copyButton);
+    fireEvent.click(copyButton);
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('/bounties/42'),
+        `${window.location.origin}/DepRadar/#/bounty/42`,
       );
     });
     expect(await screen.findByText(/copied/i)).toBeInTheDocument();

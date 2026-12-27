@@ -3,6 +3,26 @@ import { NATIVE_XLM_SAC } from "../config";
 /** Stellar assets use 7 decimal places; used when a token's own value is unknown. */
 export const DEFAULT_DECIMALS = 7;
 
+/** Builds a shareable URL for a bounty in this HashRouter deployment. */
+export function buildBountyUrl(
+  bountyId: number,
+  location: Pick<Location, "origin" | "pathname"> = window.location,
+): string {
+  const pathname = location.pathname;
+  let basePath: string;
+
+  if (pathname.endsWith("/")) {
+    basePath = pathname;
+  } else {
+    const lastSegment = pathname.slice(pathname.lastIndexOf("/") + 1);
+    basePath = lastSegment.includes(".")
+      ? pathname.slice(0, pathname.lastIndexOf("/") + 1)
+      : `${pathname}/`;
+  }
+
+  return `${location.origin}${basePath}#/bounty/${bountyId}`;
+}
+
 /**
  * Formats a raw token amount (e.g. 50000000n stroops) as "5" or "5.25".
  * `decimals` comes from the token contract; it defaults to 7 (Stellar assets).

@@ -7,6 +7,7 @@ import { NATIVE_XLM_SAC } from "../config";
 import { listBountiesPage } from "../lib/contract";
 
 vi.mock("../components/Radar", () => ({ Radar: () => null }));
+vi.mock("../components/Activity", () => ({ Activity: () => null }));
 
 const bounty = (id: number, issueRef: string): Bounty => ({
   id,
@@ -48,7 +49,7 @@ describe("BountyList states", () => {
 
     const { container } = renderList();
 
-    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
   });
 
   it("renders the empty state CTA when there are no bounties", async () => {
@@ -57,7 +58,8 @@ describe("BountyList states", () => {
     renderList();
 
     expect(await screen.findByText(/no bounties/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /create/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /read the tutorial/i }))
+      .toHaveAttribute("href", "https://github.com/DepRadarOrg/DepRadar/blob/main/docs/tutorial.md");
   });
 
   it("renders ErrorState with a retry button when the request fails", async () => {

@@ -1071,8 +1071,6 @@ a.card:hover {
 .skeleton-detail-grid .sk-block:not(.sk-tall):last-child {
   margin-bottom: 0;
 }
-=======
-
 /* ─── Motion ──────────────────────────────────────────────────────────── */
 @keyframes spin {
   to {

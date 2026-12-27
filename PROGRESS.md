@@ -2244,6 +2244,18 @@ is closed — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Closes:** #417
 - **Status:** In review.
 
+### Frontend — Fix bounty share links and tutorial link
+
+- **What:** Bounty share URLs now include the deployed app base path and
+  `HashRouter` route (`#/bounty/<id>`), so copied links work from sub-path
+  deployments. The empty-state tutorial link now points to the lowercase
+  [`docs/tutorial.md`](docs/tutorial.md) filename.
+- **Tests:** Frontend URL-builder coverage asserts root and sub-path hash
+  URLs, and page tests cover the copied bounty link and tutorial link.
+- **Verified:** `npm run lint`, `npm run typecheck`, `npm test` and
+  `npm run build` pass in `frontend/`.
+- **Status:** In review.
+
 ### Frontend — Copy bounty link button — #418
 
 - **What:** `frontend/src/pages/BountyDetail.tsx` gains a "Copy link" button

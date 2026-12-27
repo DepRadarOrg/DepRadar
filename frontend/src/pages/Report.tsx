@@ -86,7 +86,7 @@ function getTotal(summary: Summary, findings: Finding[]): number {
   return findings.length;
 }
 
-export default function Report() {
+export function Report() {
   const [report, setReport] = useState<ReportData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -317,3 +317,5 @@ export default function Report() {
     </div>
   );
 }
+
+export default Report;

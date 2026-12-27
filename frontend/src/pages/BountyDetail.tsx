@@ -12,6 +12,7 @@ import {
   formatAmount,
   formatDate,
   formatDuration,
+  buildBountyUrl,
   refToUrl,
   reclaimAt,
   relativeTime,
@@ -94,7 +95,7 @@ function Detail({
   }, [copied]);
 
   const copyLink = async () => {
-    const url = `${window.location.origin}/bounty/${bounty.id}`;
+    const url = buildBountyUrl(bounty.id);
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
