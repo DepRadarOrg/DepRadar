@@ -157,7 +157,7 @@ export function BountyList() {
                   <p>{t("empty.body")}</p>
                   <ul className="empty-cta-links">
                     <li>
-                      <a href="https://github.com/DepRadarOrg/DepRadar/blob/main/docs/TUTORIAL.md">{t("empty.links.tutorial")}</a>
+                      <a href="https://github.com/DepRadarOrg/DepRadar/blob/main/docs/tutorial.md">{t("empty.links.tutorial")}</a>
                     </li>
                     <li>
                       <a href="https://github.com/DepRadarOrg/DepRadar/blob/main/CONTRIBUTING.md">{t("empty.links.contributing")}</a>
