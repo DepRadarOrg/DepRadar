@@ -94,7 +94,10 @@ function Detail({
   }, [copied]);
 
   const copyLink = async () => {
-    const url = `${window.location.origin}/bounty/${bounty.id}`;
+    const base = window.location.pathname.endsWith("/")
+      ? window.location.pathname
+      : `${window.location.pathname}/`;
+    const url = `${window.location.origin}${base}#/bounty/${bounty.id}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
