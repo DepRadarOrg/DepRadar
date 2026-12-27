@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NATIVE_XLM_SAC } from "../config";
 import {
+  buildBountyUrl,
   formatAmount,
   formatDuration,
   formatIssueRef,
@@ -14,6 +15,23 @@ import {
   tokenSymbol,
   type IssueRef,
 } from "./format";
+
+describe("buildBountyUrl", () => {
+  it("includes the sub-path base and hash route", () => {
+    expect(buildBountyUrl(42, { origin: "https://example.com", pathname: "/DepRadar/" }))
+      .toBe("https://example.com/DepRadar/#/bounty/42");
+  });
+
+  it("removes an index filename while preserving the base path", () => {
+    expect(buildBountyUrl(7, { origin: "https://example.com", pathname: "/DepRadar/index.html" }))
+      .toBe("https://example.com/DepRadar/#/bounty/7");
+  });
+
+  it("uses the root base path when deployed at the domain root", () => {
+    expect(buildBountyUrl(3, { origin: "https://example.com", pathname: "/" }))
+      .toBe("https://example.com/#/bounty/3");
+  });
+});
 
 describe("formatAmount", () => {
   it("formats whole stroop amounts as XLM", () => {
